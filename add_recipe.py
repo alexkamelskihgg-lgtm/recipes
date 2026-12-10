@@ -32,12 +32,15 @@ else:  # нет заголовка «приготовление»: ингред�
         j += 1
     ing, steps = body[ii + 1:j], body[j:]
 
+cats = [c.strip() for c in input("Категории через запятую (Завтрак, Обед, Ужин, Ланчбокс): ").split(",") if c.strip()]
+tags = [t.strip().lower() for t in input("Теги и продукты через запятую (Enter - пропустить): ").split(",") if t.strip()]
 data = json.loads(F.read_text(encoding="utf-8")) if F.exists() else []
 rec = {
     "id": max([r["id"] for r in data], default=0) + 1,
     "title": clean(body[0]),
-    "category": input("Категория (Завтрак, Десерт, ...): ").strip(),
-    "tags": [],
+    "category": cats[0] if cats else "",
+    "categories": cats,
+    "tags": tags,
     "ingredients": [clean(l) for l in ing if clean(l)],
     "steps": [clean(l, True) for l in steps if clean(l, True)],
 }
