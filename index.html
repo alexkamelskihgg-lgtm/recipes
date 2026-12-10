@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Рецепты">
+<title>Рецепты</title>
+<style>
+:root{--bg:#f3f6ee;--fg:#1f2a22;--mute:#667568;--line:#d6dfcf;--acc:#b4325a;--chip:#e3ebdb;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#141a16;--fg:#e8efe6;--mute:#9aaa9c;--line:#2b362d;--acc:#ee82a2;--chip:#222d24;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,sans-serif;
+padding:env(safe-area-inset-top) max(18px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(18px,env(safe-area-inset-left))}
+.wrap{max-width:640px;margin:0 auto;padding:20px 0 48px}
+h1,h2,h3{font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif;line-height:1.2;margin:0}
+h1{font-size:32px;margin-bottom:14px}h2{font-size:28px;margin:10px 0 4px}h3{font-size:19px;margin:26px 0 8px}
+input{width:100%;font:inherit;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:transparent;color:inherit}
+input:focus{outline:2px solid var(--acc);outline-offset:1px}
+#cats{display:flex;gap:8px;overflow-x:auto;padding:12px 0 6px}
+.chip{flex:none;font:inherit;font-size:15px;padding:6px 14px;border:0;border-radius:99px;background:var(--chip);color:var(--fg)}
+.chip.on{background:var(--acc);color:#fff}
+a{color:inherit}
+.row{display:block;text-decoration:none;padding:14px 0;border-bottom:1px solid var(--line)}
+.row b{display:block;font-size:19px;font-weight:600}
+.mute{color:var(--mute);font-size:15px}
+.back{display:inline-block;padding:8px 0;color:var(--acc);text-decoration:none;font-weight:600}
+ul.ing{list-style:none;padding:0;margin:0}
+.ing li{padding:9px 0;border-bottom:1px solid var(--line)}
+.ing li.done{text-decoration:line-through;color:var(--mute)}
+ol{padding-left:1.3em}ol li{margin:0 0 12px;padding-left:4px}ol li::marker{color:var(--acc);font-weight:700}
+.kbzhu{margin-top:26px;padding:12px 14px;border-radius:12px;background:var(--chip);font-size:15px}
+</style></head><body><div class="wrap">
+<header><h1>Рецепты</h1><input id="q" type="search" placeholder="Название или ингредиент" autocomplete="off"><div id="cats"></div></header>
+<main id="app"></main></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=s=>s.toLowerCase().replace(/ё/g,'е');
+let R=[],cat='',q='';
+async function init(){
+  try{R=await(await fetch('recipes.json',{cache:'no-cache'})).json()}
+  catch(e){$('#app').textContent='Не удалось загрузить recipes.json. Откройте сайт по адресу https://..., а не файлом.';return}
+  addEventListener('hashchange',route);
+  $('#q').addEventListener('input',e=>{q=norm(e.target.value.trim());location.hash?location.hash='':list()});
+  $('#cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;cat=b.dataset.c;location.hash?location.hash='':list()};
+  route();
+}
+function route(){const h=location.hash;h.startsWith('#r-')?detail(decodeURIComponent(h.slice(3))):list()}
+function list(){
+  $('header').hidden=false;document.title='Рецепты';
+  const cs=[...new Set(R.map(r=>r.category).filter(Boolean))];
+  $('#cats').innerHTML=['',...cs].map(c=>`<button class="chip${c===cat?' on':''}" data-c="${esc(c)}">${esc(c||'Все')}</button>`).join('');
+  const ws=q.split(/\s+/).filter(Boolean);
+  const f=R.filter(r=>(!cat||r.category===cat)&&ws.every(w=>norm([r.title,...(r.ingredients||[]),...(r.tags||[])].join(' ')).includes(w)));
+  $('#app').innerHTML=f.length?f.map(r=>`<a class="row" href="#r-${esc(r.id)}"><b>${esc(r.title)}</b><span class="mute">${esc(r.category||'')}</span></a>`).join(''):'<p class="mute">Ничего не найдено. Попробуйте одно слово.</p>';
+}
+function detail(id){
+  const r=R.find(x=>String(x.id)===id);if(!r){location.hash='';return}
+  $('header').hidden=true;document.title=r.title;scrollTo(0,0);
+  const k=r.kbzhu,li=a=>(a||[]).map(i=>`<li>${esc(i)}</li>`).join('');
+  $('#app').innerHTML=`<a class="back" href="#">‹ Все рецепты</a><h2>${esc(r.title)}</h2><div class="mute">${esc(r.category||'')}</div>
+  <h3>Ингредиенты</h3><ul class="ing">${li(r.ingredients)}</ul>
+  <h3>Приготовление</h3><ol>${li(r.steps)}</ol>
+  ${k?`<div class="kbzhu">КБЖУ ${esc(k.per||'')}: ${k.kcal} ккал, белки ${k.p}, жиры ${k.f}, углеводы ${k.c}</div>`:''}
+  ${r.note?`<p class="mute">${esc(r.note)}</p>`:''}
+  ${r.source?`<p class="mute">Источник: ${/^https?:/.test(r.source)?`<a href="${esc(r.source)}">${esc(r.source)}</a>`:esc(r.source)}</p>`:''}`;
+  $('.ing').onclick=e=>e.target.closest('li')?.classList.toggle('done');
+  navigator.wakeLock?.request('screen').catch(()=>{});
+}
+init();
+</script></body></html>
