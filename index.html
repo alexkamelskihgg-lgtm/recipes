@@ -95,7 +95,9 @@ const PRODUCTS=[['Творог',/творог/],['Греческий йогур�
 ['Мясо',/индейк|говяд|свинин|телятин|баранин/],['Рыба',/рыб|лосос|треск|хек|тунец|форел|семг/],['Морепродукты',/креветк|кальмар|мидии/],
 ['Фрукты',/банан|яблок|ягод|груш|апельсин|клубник|малин|персик|манго/],
 ['Овощи',/кабачок|помидор|томат(?!н)|огурец|морков|капуст|брокколи|тыкв|баклажан|болгарск|перцы|шпинат|картофел/],
-['Крупы',/^(гречк|рис|овсян|булгур|манк|паста)|вермишел|лапш|тортиль/],['Сыр',/сыр|моцарелл|фета/],['Бобовые',/фасол|чечевиц|нут/]];
+['Крупы',/^(гречк|рис|овсян|булгур|манк|паста)|вермишел|лапш|тортиль/],['Сыр',/сыр|моцарелл|фета/],['Бобовые',/фасол|чечевиц|нут/],['Молочное',/молок|сливк|кефир|сливочн|сметан/],['Мука',/(^|\s)мук[аи]/]];
+// «Десерт»: срабатывает, если в составе есть минимум 2 разных «сладких» признака (или явный тег «десерт»)
+const SWEET=[/сахзам|сахар|подсластител|эритрит|аллюлоз|стеви/,/ванил/,/какао|шоколад/,/сироп|(^|\s)мед(\s|,|$)|джем|варень|сгущ|карамел/];
 
 let R=[],MS=[],PS=[],FAV=[],S={raw:'',q:'',m:new Set(),p:new Set()};
 try{FAV=JSON.parse(localStorage.getItem('fav')||'[]')}catch(e){}
@@ -110,7 +112,8 @@ function prep(r){
   (r.tags||[]).forEach(t=>{if(low(t)==='ланчбокс')m.add('Ланчбокс')});
   const ing=(r.ingredients||[]).map(low);
   r._m=[...m];
-  r._p=PRODUCTS.filter(([n,re])=>ing.some(l=>re.test(l))||(r.tags||[]).some(t=>low(t)===low(n))).map(p=>p[0]);
+  const sweet=SWEET.filter(re=>ing.some(l=>re.test(l))).length>=2||(r.tags||[]).some(t=>low(t)==='десерт');
+  r._p=[...(sweet?['Десерт']:[]),...PRODUCTS.filter(([n,re])=>ing.some(l=>re.test(l))||(r.tags||[]).some(t=>low(t)===low(n))).map(p=>p[0])];
   r._t=(r.tags||[]).filter(t=>low(t)!=='ланчбокс'&&!r._p.some(p=>low(p)===low(t)));
   r._h=low([r.title,...(r.ingredients||[]),...(r.tags||[]),...r._p].join(' '));
 }
@@ -121,7 +124,7 @@ async function init(){
   catch(e){$('#app').textContent='Не удалось загрузить recipes.json. Откройте сайт по адресу https://…, а не файлом.';return}
   R=[...R,...MINE];R.forEach(prep);
   MS=[...new Set([...MEALS,...R.flatMap(r=>r._m)])];
-  PS=PRODUCTS.map(p=>p[0]).filter(n=>R.some(r=>r._p.includes(n)));
+  PS=['Десерт',...PRODUCTS.map(p=>p[0])].filter(n=>R.some(r=>r._p.includes(n)));
   addEventListener('hashchange',route);$('#app').addEventListener('click',onClick);route();
 }
 function route(){
@@ -202,6 +205,18 @@ function onClick(e){
   else if(t.closest('[data-back]')){history.length>1?history.back():location.hash=''}
 }
 // ---- «Свой рецепт»: разбор вставленного текста ----
+const fixCase=t=>t&&t===t.toUpperCase()&&/\p{L}/u.test(t)?t.charAt(0)+t.slice(1).toLowerCase():t;
+// Склеивает строки, которые явно разорваны посередине фразы (незакрытая скобка, строка кончается/начинается служебным словом, нет маркера у строки)
+function merge(a){
+  const mark=/^(?:[^\p{L}\p{N}(]|\d+[\uFE0F\u20E3.)])/u,marked=a.filter(x=>mark.test(x)).length>=2,out=[];
+  const endW=/(^|\s)(и|а|но|или|в|на|с|со|к|до|по|из|для|от|за|при|чуть|чтобы)$|,$/,startW=/^(при|до|и|а|но|или|чтобы|пока)(\s|$)/;
+  for(const x of a){
+    const p=out[out.length-1];
+    if(p&&(p.split('(').length>p.split(')').length||(marked&&!mark.test(x))||endW.test(p)||startW.test(x)))out[out.length-1]=p+' '+x;
+    else out.push(x);
+  }
+  return out;
+}
 function parse(text){
   const KB=/(\d+[.,]?\d*)\s*\/\s*(\d+[.,]?\d*)\s*\/\s*(\d+[.,]?\d*)\s*\/\s*(\d+[.,]?\d*)/;
   const kbm=text.match(KB);
@@ -212,9 +227,9 @@ function parse(text){
   const clean=(x,step)=>{if(step)x=x.replace(/^\s*\d+[\uFE0F\u20E3.)]*\s*/,'');return x.replace(/^[^\p{L}\p{N}(]+/u,'').replace(/[^\p{L}\p{N})]+$/u,'').trim()};
   const start=ii>=0?ii+1:1;let end=start;
   if(pi>=0)end=pi;else while(end<body.length&&body[end].length<70&&!/[.!]$/.test(body[end]))end++;
-  return{title:ii!==0&&body.length?clean(body[0]):'',
-    ing:body.slice(start,end).map(x=>clean(x)).filter(Boolean),
-    steps:body.slice(pi>=0?pi+1:end).map(x=>clean(x,1)).filter(Boolean),
+  return{title:ii!==0&&body.length?fixCase(clean(body[0])):'',
+    ing:merge(body.slice(start,end)).map(x=>clean(x)).filter(Boolean),
+    steps:merge(body.slice(pi>=0?pi+1:end)).map(x=>clean(x,1)).filter(Boolean),
     kb:kbm?kbm.slice(1,5).map(x=>x.replace(',','.')):null};
 }
 function addView(){
@@ -225,7 +240,7 @@ function addView(){
 }
 function showForm(d){
   const k=d.kb||['','','',''];
-  $('#form').innerHTML=`<h2 class="d-sec">Проверьте и поправьте</h2>
+  $('#form').innerHTML=`<h2 class="d-sec">Проверьте и поправьте</h2><small style="color:var(--muted)">Если шаг или ингредиент разорвало на две строки, удалите лишний перенос.</small>
   <label class="lbl">Название<input class="f" id="t" value="${esc(d.title)}"></label>
   <span class="lbl">Приём пищи</span><div class="flow">${MS.map(n=>`<button type="button" class="cmb" data-cm="${esc(n)}">${esc(n)}</button>`).join('')}</div>
   <label class="lbl">Ингредиенты (по одному в строке)<textarea class="f" id="gi">${esc(d.ing.join('\n'))}</textarea></label>
