@@ -284,7 +284,8 @@ function onClick(e){
   }else if(b=t.closest('[data-dd]')){shiftDay(+b.dataset.dd)}else if(t.closest('#dadd'))addEntry();else if(b=t.closest('[data-dx]')){delEntry(+b.dataset.dx)}
   else if(b=t.closest('.ing li'))b.classList.toggle('done');
   else if(t.closest('#wh'))wOpen();
-  else if(b=t.closest('#bk'))backup(b);
+  else if(t.closest('#bk'))backup();
+  else if(t.closest('#bd'))bkDownload();
   else if(t.closest('#rst'))restore();
   else if(t.closest('#parse')){const raw=$('#raw').value;if(!raw.trim())return;showForm(parse(raw));$('#form').scrollIntoView({behavior:'smooth'})}
   else if(b=t.closest('.cmb'))b.classList.toggle('on');
@@ -326,14 +327,26 @@ function parse(text){
     steps:merge(body.slice(pi>=0?pi+1:end)).map(x=>clean(x,1)).filter(Boolean),
     kb:kbm?kbm.slice(1,5).map(x=>x.replace(',','.')):null};
 }
-function backup(b){
-  const j=JSON.stringify({v:1,fav:FAV,mine:MINE,diary:DI});
+const bkData=()=>JSON.stringify({v:1,fav:FAV,mine:MINE,diary:DI});
+const bkSay=t=>{const e=$('#bs');if(e)e.textContent=t};
+function bkDownload(){
+  try{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([bkData()],{type:'application/json'}));a.download='recipes-backup.json';
+    document.body.appendChild(a);a.click();a.remove();
+    bkSay('Файл recipes-backup.json скачан. Ищите его в «Загрузках», а на iPhone в «Файлах».');
+  }catch(e){bkSay('Не получилось скачать файл. Попробуйте открыть сайт в другом браузере.')}
+}
+// Пробуем по порядку: файл через «Поделиться» → текст через «Поделиться» → буфер обмена → скачивание. Отмену пользователем считаем нормальным исходом.
+async function backup(){
+  const j=bkData();
   try{
     const f=new File([j],'recipes-backup.json',{type:'application/json'});
-    if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Копия рецептов'}).catch(()=>{});return}
-  }catch(e){}
-  if(navigator.share)navigator.share({title:'Копия рецептов',text:j}).catch(()=>{});
-  else navigator.clipboard?.writeText(j).then(()=>{b.textContent='Скопировано'},()=>{});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Копия рецептов'});bkSay('Готово.');return}
+  }catch(e){if(e&&e.name==='AbortError')return}
+  try{if(navigator.share){await navigator.share({title:'Копия рецептов',text:j});bkSay('Готово.');return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(j);bkSay('Копия скопирована в буфер обмена. Вставьте её в сообщение себе.');return}catch(e){}
+  bkDownload();
 }
 // Восстановление только добавляет данные и ничего не стирает: свои рецепты по id, избранное объединяется, дни дневника берутся, если их ещё нет
 function restore(){
@@ -353,7 +366,9 @@ function addView(){
   <button class="btn" id="parse">Разобрать</button><div id="form"></div>
   <h2 class="d-sec">Резервная копия</h2>
   <p class="mu">Избранное, свои рецепты и дневник хранятся только в этом браузере на этом устройстве. Сохраните копию, чтобы ничего не потерять. Так же можно перенести всё на другое устройство: сохраните копию здесь и восстановите её там.</p>
-  <button class="btn alt" id="bk">Сохранить копию</button>
+  <button class="btn alt" id="bk">Отправить копию</button>
+  <button class="btn alt" id="bd">Скачать файл копии</button>
+  <p class="mu" id="bs"></p>
   <label class="lbl">Восстановить: выберите файл копии<input class="f" type="file" id="rf" accept=".json,application/json,text/plain"></label>
   <label class="lbl">или вставьте текст копии<textarea class="f" id="rs2" placeholder="Текст копии"></textarea></label>
   <button class="btn alt" id="rst">Восстановить</button>`;
