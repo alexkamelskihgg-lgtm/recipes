@@ -12,6 +12,18 @@ def clean(s, step=False):
         s = re.sub(r"^\s*\d+[\uFE0F\u20E3.)]*\s*", "", s)
     return re.sub(r"^[\W_]+", "", s).strip()
 
+if len(sys.argv) > 2 and sys.argv[1] == "--json":  # рецепты, присланные с сайта (кнопка «Отправить»)
+    new = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
+    new = new if isinstance(new, list) else [new]
+    data = json.loads(F.read_text(encoding="utf-8"))
+    for r in new:
+        r = {k: v for k, v in r.items() if not k.startswith("_")}
+        r["id"] = max([x["id"] for x in data], default=0) + 1
+        data.append(r)
+        print("Добавлено:", r["title"], f"(id {r['id']})")
+    F.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    sys.exit()
+
 text = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
 lines = [l.strip() for l in text.splitlines() if l.strip()]
 low = [l.lower() for l in lines]

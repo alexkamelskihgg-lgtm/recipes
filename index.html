@@ -63,6 +63,15 @@ ul,ol{list-style:none;margin:0;padding:0}
 .kb b{display:block;font-size:20px;font-weight:700}.kb small{color:var(--muted);font-size:13px}
 .note{margin-top:16px;padding:12px 16px;border-radius:18px;background:var(--lavender)}
 .src{margin-top:12px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.add{margin-left:auto;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:99px;background:var(--pink);color:#fff;font:600 14px Inter,sans-serif;text-decoration:none}
+.f{display:block;width:100%;margin-top:6px;padding:12px 14px;border:1.5px solid var(--border);border-radius:14px;background:var(--surface);font:inherit;color:var(--text)}
+textarea.f{min-height:120px;resize:vertical}
+.lbl{display:block;margin-top:18px;font-weight:600}
+.row4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.btn{width:100%;min-height:50px;margin-top:16px;border:0;border-radius:99px;background:var(--primary);color:#fff;font-weight:600}
+.btn.alt{background:var(--tint);color:var(--primary-dark)}
+.cmb{min-height:40px;padding:0 16px;border:0;border-radius:99px;background:var(--tint);color:var(--primary-dark);font-weight:500}
+.cmb.on{background:var(--pink);color:#fff}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:rgba(255,255,255,.96);border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom);backdrop-filter:blur(10px)}
 nav a{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 10px;color:var(--muted);text-decoration:none;font-size:12px;font-weight:500}
 nav a.on{color:var(--pink)}nav a.on::after{content:"";position:absolute;bottom:3px;width:22px;height:2px;border-radius:2px;background:var(--pink)}
@@ -90,6 +99,8 @@ const PRODUCTS=[['Творог',/творог/],['Греческий йогур�
 
 let R=[],MS=[],PS=[],FAV=[],S={raw:'',q:'',m:new Set(),p:new Set()};
 try{FAV=JSON.parse(localStorage.getItem('fav')||'[]')}catch(e){}
+let MINE=[];try{MINE=JSON.parse(localStorage.getItem('mine')||'[]')}catch(e){}
+const saveMine=()=>{try{localStorage.setItem('mine',JSON.stringify(MINE))}catch(e){alert('Браузер не даёт сохранить рецепт на этом устройстве.')}};
 const isFav=id=>FAV.includes(String(id));
 function toggleFav(id){id=String(id);FAV=isFav(id)?FAV.filter(x=>x!==id):[...FAV,id];try{localStorage.setItem('fav',JSON.stringify(FAV))}catch(e){}}
 
@@ -108,7 +119,7 @@ async function init(){
     .map(([h,i,t])=>`<a href="${h||'#'}" data-t="${h}">${ic(i)}<span>${t}</span></a>`).join('');
   try{R=await(await fetch('recipes.json',{cache:'no-cache'})).json()}
   catch(e){$('#app').textContent='Не удалось загрузить recipes.json. Откройте сайт по адресу https://…, а не файлом.';return}
-  R.forEach(prep);
+  R=[...R,...MINE];R.forEach(prep);
   MS=[...new Set([...MEALS,...R.flatMap(r=>r._m)])];
   PS=PRODUCTS.map(p=>p[0]).filter(n=>R.some(r=>r._p.includes(n)));
   addEventListener('hashchange',route);$('#app').addEventListener('click',onClick);route();
@@ -116,7 +127,7 @@ async function init(){
 function route(){
   const h=location.hash;
   if(h.startsWith('#r-'))detail(decodeURIComponent(h.slice(3)));
-  else if(h==='#fav')favView();else if(h==='#cats')catsView();else listView();
+  else if(h==='#fav')favView();else if(h==='#cats')catsView();else if(h==='#add')addView();else listView();
   const t=h==='#fav'||h==='#cats'?h:'';
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.t===t));
   scrollTo(0,0);
@@ -127,7 +138,7 @@ const card=r=>{
   <button class="fav${isFav(r.id)?' on':''}" data-f="${esc(r.id)}" aria-label="Избранное">${ic('heart')}</button></article>`;
 };
 function listView(){
-  $('#app').innerHTML=`<h1>Рецепты ${ic('heart','hrt')}</h1>
+  $('#app').innerHTML=`<h1>Рецепты ${ic('heart','hrt')}<a class="add" href="#add">+ Свой рецепт</a></h1>
   <label class="search">${ic('search')}<input id="q" type="search" placeholder="Название, ингредиент, тег" autocomplete="off" value="${esc(S.raw)}"></label>
   <div class="scroll" id="ms"></div>
   <div class="sec"><h2>Продукты</h2><button class="reset" id="rs" hidden>Сбросить</button></div>
@@ -163,7 +174,8 @@ function detail(id){
   <h2 class="d-sec">Приготовление</h2><ol class="steps">${li(r.steps).replace(/<li>/g,'<li><span>').replace(/<\/li>/g,'</span></li>')}</ol>
   ${k?`<div class="kbw"><h3>КБЖУ${k.per?`<small>${esc(k.per)}</small>`:''}</h3><div class="kb"><div><b>${esc(k.kcal)}</b><small>ккал</small></div><div><b>${esc(k.p)} г</b><small>белки</small></div><div><b>${esc(k.f)} г</b><small>жиры</small></div><div><b>${esc(k.c)} г</b><small>углеводы</small></div></div></div>`:''}
   ${r.note?`<div class="note"><span class="hand">Примечание:</span><br>${esc(r.note)}</div>`:''}
-  ${r.source?`<p class="src">Источник: ${/^https?:/.test(r.source)?`<a href="${esc(r.source)}">${esc(r.source)}</a>`:esc(r.source)}</p>`:''}`;
+  ${r.source?`<p class="src">Источник: ${/^https?:/.test(r.source)?`<a href="${esc(r.source)}">${esc(r.source)}</a>`:esc(r.source)}</p>`:''}
+  ${MINE.some(x=>x.id===r.id)?`<button class="btn alt" data-share="${esc(r.id)}">Отправить для добавления в базу</button><button class="btn alt" data-del="${esc(r.id)}">Удалить</button>`:''}`;
   navigator.wakeLock?.request('screen').catch(()=>{});
 }
 function onClick(e){
@@ -177,7 +189,60 @@ function onClick(e){
     if(location.hash==='#fav')favView();
   }else if(b=t.closest('.tile')){S.raw='';S.q='';S.p.clear();S.m=new Set([b.dataset.meal]);location.hash=''}
   else if(b=t.closest('.ing li'))b.classList.toggle('done');
+  else if(t.closest('#parse')){const raw=$('#raw').value;if(!raw.trim())return;showForm(parse(raw));$('#form').scrollIntoView({behavior:'smooth'})}
+  else if(b=t.closest('.cmb'))b.classList.toggle('on');
+  else if(t.closest('#save'))save();
+  else if(b=t.closest('[data-share]')){
+    const r=R.find(x=>String(x.id)===b.dataset.share),j=JSON.stringify(r,(k,v)=>k[0]==='_'?undefined:v,2);
+    if(navigator.share)navigator.share({title:r.title,text:j}).catch(()=>{});
+    else navigator.clipboard?.writeText(j).then(()=>{b.textContent='Скопировано'},()=>{});
+  }else if(b=t.closest('[data-del]')){
+    if(confirm('Удалить этот рецепт?')){MINE=MINE.filter(x=>x.id!==b.dataset.del);R=R.filter(x=>x.id!==b.dataset.del);saveMine();location.hash=''}
+  }
   else if(t.closest('[data-back]')){history.length>1?history.back():location.hash=''}
+}
+// ---- «Свой рецепт»: разбор вставленного текста ----
+function parse(text){
+  const KB=/(\d+[.,]?\d*)\s*\/\s*(\d+[.,]?\d*)\s*\/\s*(\d+[.,]?\d*)\s*\/\s*(\d+[.,]?\d*)/;
+  const kbm=text.match(KB);
+  const body=text.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!KB.test(x)&&!/кбжу/i.test(x));
+  const lw=body.map(x=>x.toLowerCase());
+  const ii=lw.findIndex(x=>x.includes('ингредиент'));
+  const pi=lw.findIndex((x,i)=>i>ii&&/приготовлен|способ|как готовить|шаги/.test(x));
+  const clean=(x,step)=>{if(step)x=x.replace(/^\s*\d+[\uFE0F\u20E3.)]*\s*/,'');return x.replace(/^[^\p{L}\p{N}(]+/u,'').replace(/[^\p{L}\p{N})]+$/u,'').trim()};
+  const start=ii>=0?ii+1:1;let end=start;
+  if(pi>=0)end=pi;else while(end<body.length&&body[end].length<70&&!/[.!]$/.test(body[end]))end++;
+  return{title:ii!==0&&body.length?clean(body[0]):'',
+    ing:body.slice(start,end).map(x=>clean(x)).filter(Boolean),
+    steps:body.slice(pi>=0?pi+1:end).map(x=>clean(x,1)).filter(Boolean),
+    kb:kbm?kbm.slice(1,5).map(x=>x.replace(',','.')):null};
+}
+function addView(){
+  $('#app').innerHTML=`<div class="top"><button class="back" data-back>${ic('back')}Назад</button></div>
+  <h2 class="d-title">Свой рецепт</h2>
+  <label class="lbl">Вставьте текст рецепта<textarea class="f" id="raw" placeholder="Название&#10;Ингредиенты&#10;…&#10;Приготовление&#10;…"></textarea></label>
+  <button class="btn" id="parse">Разобрать</button><div id="form"></div>`;
+}
+function showForm(d){
+  const k=d.kb||['','','',''];
+  $('#form').innerHTML=`<h2 class="d-sec">Проверьте и поправьте</h2>
+  <label class="lbl">Название<input class="f" id="t" value="${esc(d.title)}"></label>
+  <span class="lbl">Приём пищи</span><div class="flow">${MS.map(n=>`<button type="button" class="cmb" data-cm="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+  <label class="lbl">Ингредиенты (по одному в строке)<textarea class="f" id="gi">${esc(d.ing.join('\n'))}</textarea></label>
+  <label class="lbl">Приготовление (по шагу в строке)<textarea class="f" id="gs">${esc(d.steps.join('\n'))}</textarea></label>
+  <span class="lbl">КБЖУ (необязательно)</span><div class="row4">${['ккал','Б','Ж','У'].map((l,i)=>`<input class="f" inputmode="decimal" placeholder="${l}" id="k${i}" value="${esc(k[i])}">`).join('')}</div>
+  <select class="f" id="kp"><option>на порцию</option><option>на всё</option><option>на 100 г</option></select>
+  <button class="btn" id="save">Сохранить</button>`;
+}
+function save(){
+  const lines=id=>$(id).value.split('\n').map(x=>x.trim()).filter(Boolean);
+  const title=$('#t').value.trim(),ing=lines('#gi');
+  if(!title||!ing.length){alert('Нужны название и хотя бы один ингредиент.');return}
+  const cats=[...document.querySelectorAll('.cmb.on')].map(b=>b.dataset.cm);
+  const r={id:'u'+Date.now(),title,category:cats[0]||'',categories:cats,tags:[],ingredients:ing,steps:lines('#gs'),source:'Свой рецепт'};
+  const k=[0,1,2,3].map(i=>parseFloat($('#k'+i).value.replace(',','.')));
+  if(k.every(x=>!isNaN(x)))r.kbzhu={per:$('#kp').value,kcal:k[0],p:k[1],f:k[2],c:k[3]};
+  MINE.push(r);saveMine();prep(r);R.push(r);location.hash='#r-'+r.id;
 }
 init();
 </script></body></html>
