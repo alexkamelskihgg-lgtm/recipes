@@ -73,6 +73,11 @@ textarea.f{min-height:120px;resize:vertical}
 .cmb{min-height:40px;padding:0 16px;border:0;border-radius:99px;background:var(--tint);color:var(--primary-dark);font-weight:500}
 .cmb.on{background:var(--pink);color:#fff}
 .mu{color:var(--muted);font-size:14px}
+.btn.pk{background:var(--pink)}.btn:disabled{opacity:.6}
+.modal{position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;padding-top:env(safe-area-inset-top)}
+.wheel{position:relative;width:min(82vw,320px);margin:22px auto 6px}
+.ptr{position:absolute;top:-8px;left:50%;margin-left:-11px;z-index:2;border:11px solid transparent;border-top:20px solid var(--text);border-bottom:0}
+#wsv{display:block;width:100%;border-radius:50%;box-shadow:var(--shadow);transition:transform 4s cubic-bezier(.12,.6,.15,1)}
 .xb{flex:none;width:52px;height:52px;border:0;background:none;display:grid;place-items:center;color:var(--muted);font-size:18px}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:rgba(255,255,255,.96);border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom);backdrop-filter:blur(10px)}
 nav a{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 10px;color:var(--muted);text-decoration:none;font-size:12px;font-weight:500}
@@ -88,7 +93,7 @@ const I={search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
 heart:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
 home:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
 grid:'<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
-back:'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',check:'<path d="M20 6 9 17l-5-5"/>',book:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>'};
+back:'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',check:'<path d="M20 6 9 17l-5-5"/>',book:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',shuffle:'<path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/>'};
 const ic=(n,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
 
 const MEALS=['Завтрак','Обед','Ужин','Ланчбокс'];
@@ -121,6 +126,7 @@ function prep(r){
   r._h=low([r.title,...(r.ingredients||[]),...(r.tags||[]),...r._p].join(' '));
 }
 async function init(){
+  navigator.storage?.persist?.()?.catch(()=>{});
   $('#nav').innerHTML=[['','home','Рецепты'],['#fav','heart','Избранное'],['#diary','book','Дневник']]
     .map(([h,i,t])=>`<a href="${h||'#'}" data-t="${h}">${ic(i)}<span>${t}</span></a>`).join('');
   try{R=await(await fetch('recipes.json',{cache:'no-cache'})).json()}
@@ -128,7 +134,9 @@ async function init(){
   R=[...R,...MINE];R.forEach(prep);
   MS=[...new Set([...MEALS,...R.flatMap(r=>r._m)])];
   PS=['Десерт',...PRODUCTS.map(p=>p[0])].filter(n=>R.some(r=>r._p.includes(n)));
-  addEventListener('hashchange',route);$('#app').addEventListener('click',onClick);route();
+  addEventListener('hashchange',route);$('#app').addEventListener('click',onClick);
+  $('#app').addEventListener('change',e=>{if(e.target.id==='rf'&&e.target.files[0]){const fr=new FileReader();fr.onload=()=>{$('#rs2').value=fr.result};fr.readAsText(e.target.files[0])}});
+  route();
 }
 function route(){
   const h=location.hash;
@@ -148,7 +156,8 @@ function listView(){
   <label class="search">${ic('search')}<input id="q" type="search" placeholder="Название, ингредиент, тег" autocomplete="off" value="${esc(S.raw)}"></label>
   <div class="scroll" id="ms"></div>
   <div class="sec"><h2>Продукты</h2><button class="reset" id="rs" hidden>Сбросить</button></div>
-  <div class="flow" id="ps"></div><div class="cards" id="res"></div>`;
+  <div class="flow" id="ps"></div>
+  <button class="btn pk" id="wh" style="display:flex;align-items:center;justify-content:center;gap:8px">${ic('shuffle')}Выбрать за меня</button><div class="cards" id="res"></div>`;
   $('#q').oninput=e=>{S.raw=e.target.value;S.q=low(S.raw.trim());upd()};
   upd();
 }
@@ -157,13 +166,56 @@ function upd(){
   $('#ms').innerHTML=chip('Все','meal',!S.m.size)+MS.map(n=>chip(n,'meal',S.m.has(n))).join('');
   $('#ps').innerHTML=PS.map(n=>chip(n,'prod',S.p.has(n))).join('');
   $('#rs').hidden=!(S.q||S.m.size||S.p.size);
-  const ws=S.q.split(/\s+/).filter(Boolean);
-  const f=R.filter(r=>(!S.m.size||r._m.some(x=>S.m.has(x)))&&(!S.p.size||r._p.some(x=>S.p.has(x)))&&ws.every(w=>r._h.includes(w)));
+  const f=pick(S.m);
   $('#res').innerHTML=f.length?f.map(card).join(''):'<div class="empty"><span class="hand">ничего не нашлось</span><br>Попробуйте убрать часть фильтров.</div>';
 }
 function favView(){
   const f=R.filter(r=>isFav(r.id));
   $('#app').innerHTML=`<h1>Избранное ${ic('heart','hrt')}</h1><div class="cards">${f.length?f.map(card).join(''):'<div class="empty"><span class="hand">пока пусто</span><br>Нажмите на сердечко у рецепта, и он появится здесь.</div>'}</div>`;
+}
+// ---- Колесо выбора: крутится по текущим фильтрам; без выбранного приёма пищи берёт его по времени суток ----
+const pick=m=>{const ws=S.q.split(/\s+/).filter(Boolean);return R.filter(r=>(!m.size||r._m.some(x=>m.has(x)))&&(!S.p.size||r._p.some(x=>S.p.has(x)))&&ws.every(w=>r._h.includes(w)))};
+const W={all:false,items:[],rot:0};
+const rnd=n=>Math.floor(Math.random()*n);
+function wPool(){
+  const h=new Date().getHours(),auto=h>=5&&h<11?'Завтрак':h>=11&&h<16?'Обед':h>=16&&h<23?'Ужин':'';
+  const use=!S.m.size&&auto&&!W.all;
+  return{list:pick(use?new Set([auto]):S.m),auto:use?auto:''};
+}
+function wSample(l){const a=[...l];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,8)}
+function wOpen(){W.all=false;wBuild()}
+function wBuild(){
+  const{list,auto}=wPool();W.items=wSample(list);W.rot=0;
+  let m=$('#wm');
+  if(!m){m=document.createElement('div');m.id='wm';m.className='modal';m.onclick=wClick;document.body.appendChild(m)}
+  const n=W.items.length,seg=360/n,pt=(a,r)=>[100+r*Math.sin(a*Math.PI/180),100-r*Math.cos(a*Math.PI/180)];
+  const COL=[['#4DA4ED','#fff'],['#EAD8F7','#172B55'],['#D66DC9','#fff'],['#70DDE2','#172B55']];
+  const sl=n<2?'':W.items.map((r,i)=>{
+    const[x0,y0]=pt(i*seg,98),[x1,y1]=pt((i+1)*seg,98),c=COL[i%4],t=r.title.length>17?r.title.slice(0,16)+'…':r.title;
+    return `<path d="M100 100L${x0} ${y0}A98 98 0 ${seg>=180?1:0} 1 ${x1} ${y1}Z" fill="${c[0]}"/><text transform="rotate(${i*seg+seg/2-90} 100 100)" x="188" y="103" text-anchor="end" font-size="9" font-weight="600" fill="${c[1]}">${esc(t)}</text>`}).join('');
+  const parts=[...(auto?[auto+' (по времени суток)']:[...S.m]),...S.p,...(S.raw.trim()?['«'+S.raw.trim()+'»']:[])];
+  m.innerHTML=`<div class="wrap" style="padding-bottom:30px"><div class="top"><h2 style="margin:0">Выбрать за меня</h2><button class="back" id="wx">Закрыть</button></div>
+  <p class="mu">Из: ${esc(parts.length?parts.join(', '):'всех рецептов')}. Подходит рецептов: ${list.length}${list.length>8?', в колесе 8 случайных':''}.</p>
+  ${n>1?`<div class="wheel"><div class="ptr"></div><svg id="wsv" viewBox="0 0 200 200">${sl}<circle cx="100" cy="100" r="14" fill="#fff"/></svg></div><div id="wr"></div><button class="btn pk" id="ws">Крутить</button><button class="btn alt" id="wn">Выбрать другие варианты</button>`:n?'<div id="wr"></div>':'<div class="empty"><span class="hand">ничего не нашлось</span><br>Закройте окно и ослабьте фильтры.</div>'}
+  ${auto?'<button class="btn alt" id="wa">Не учитывать время суток</button>':''}</div>`;
+  if(n===1)wShow(W.items[0]);
+}
+function wShow(r){
+  $('#wr').innerHTML=`<div class="card" style="margin-top:14px"><div style="flex:1;padding:14px 16px"><b style="margin:0 0 6px;font-size:19px">${esc(r.title)}</b><div class="tags">${r._m.slice(0,2).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div></div></div><a class="btn" style="display:grid;place-items:center;text-decoration:none" href="#r-${esc(r.id)}">Открыть рецепт</a>`;
+}
+function wSpin(){
+  const n=W.items.length,seg=360/n,i=rnd(n),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  W.rot=(Math.floor(W.rot/360)+6)*360-(i+.5)*seg+(Math.random()-.5)*seg*.6;
+  const sv=$('#wsv'),bt=$('#ws');bt.disabled=true;$('#wr').innerHTML='';
+  sv.style.transition=still?'none':'';sv.style.transform=`rotate(${W.rot}deg)`;
+  setTimeout(()=>{wShow(W.items[i]);bt.disabled=false;bt.textContent='Крутить ещё'},still?0:4100);
+}
+function wClick(e){
+  const t=e.target;
+  if(t.closest('#wx')||t.closest('a[href^="#r-"]'))$('#wm').remove();
+  else if(t.closest('#ws'))wSpin();
+  else if(t.closest('#wn'))wBuild();
+  else if(t.closest('#wa')){W.all=true;wBuild()}
 }
 // ---- Дневник: простой журнал съеденного с суммой за день (без норм и целей) ----
 let DI={};try{DI=JSON.parse(localStorage.getItem('diary')||'{}')}catch(e){}
@@ -231,6 +283,9 @@ function onClick(e){
     if(location.hash==='#fav')favView();
   }else if(b=t.closest('[data-dd]')){shiftDay(+b.dataset.dd)}else if(t.closest('#dadd'))addEntry();else if(b=t.closest('[data-dx]')){delEntry(+b.dataset.dx)}
   else if(b=t.closest('.ing li'))b.classList.toggle('done');
+  else if(t.closest('#wh'))wOpen();
+  else if(b=t.closest('#bk'))backup(b);
+  else if(t.closest('#rst'))restore();
   else if(t.closest('#parse')){const raw=$('#raw').value;if(!raw.trim())return;showForm(parse(raw));$('#form').scrollIntoView({behavior:'smooth'})}
   else if(b=t.closest('.cmb'))b.classList.toggle('on');
   else if(t.closest('#save'))save();
@@ -271,11 +326,37 @@ function parse(text){
     steps:merge(body.slice(pi>=0?pi+1:end)).map(x=>clean(x,1)).filter(Boolean),
     kb:kbm?kbm.slice(1,5).map(x=>x.replace(',','.')):null};
 }
+function backup(b){
+  const j=JSON.stringify({v:1,fav:FAV,mine:MINE,diary:DI});
+  try{
+    const f=new File([j],'recipes-backup.json',{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Копия рецептов'}).catch(()=>{});return}
+  }catch(e){}
+  if(navigator.share)navigator.share({title:'Копия рецептов',text:j}).catch(()=>{});
+  else navigator.clipboard?.writeText(j).then(()=>{b.textContent='Скопировано'},()=>{});
+}
+// Восстановление только добавляет данные и ничего не стирает: свои рецепты по id, избранное объединяется, дни дневника берутся, если их ещё нет
+function restore(){
+  let d;try{d=JSON.parse($('#rs2').value)}catch(e){alert('Не удалось прочитать копию. Вставьте весь текст целиком.');return}
+  if(!d||d.v!==1){alert('Это не похоже на копию из этого сайта.');return}
+  const ids=new Set(MINE.map(x=>x.id));let n=0;
+  (d.mine||[]).forEach(r=>{if(r&&r.id&&typeof r.title==='string'&&Array.isArray(r.ingredients)&&!ids.has(r.id)){r.steps=Array.isArray(r.steps)?r.steps:[];MINE.push(r);prep(r);R.push(r);n++}});
+  FAV=[...new Set([...FAV,...(d.fav||[]).map(String)])].filter(x=>x!=='undefined');
+  Object.entries(d.diary||{}).forEach(([k,v])=>{if(!DI[k]&&Array.isArray(v))DI[k]=v});
+  saveMine();saveDi();try{localStorage.setItem('fav',JSON.stringify(FAV))}catch(e){}
+  alert('Готово. Добавлено своих рецептов: '+n+'.');location.hash='';
+}
 function addView(){
   $('#app').innerHTML=`<div class="top"><button class="back" data-back>${ic('back')}Назад</button></div>
   <h2 class="d-title">Свой рецепт</h2>
   <label class="lbl">Вставьте текст рецепта<textarea class="f" id="raw" placeholder="Название&#10;Ингредиенты&#10;…&#10;Приготовление&#10;…"></textarea></label>
-  <button class="btn" id="parse">Разобрать</button><div id="form"></div>`;
+  <button class="btn" id="parse">Разобрать</button><div id="form"></div>
+  <h2 class="d-sec">Резервная копия</h2>
+  <p class="mu">Избранное, свои рецепты и дневник хранятся только в этом браузере на этом устройстве. Сохраните копию, чтобы ничего не потерять. Так же можно перенести всё на другое устройство: сохраните копию здесь и восстановите её там.</p>
+  <button class="btn alt" id="bk">Сохранить копию</button>
+  <label class="lbl">Восстановить: выберите файл копии<input class="f" type="file" id="rf" accept=".json,application/json,text/plain"></label>
+  <label class="lbl">или вставьте текст копии<textarea class="f" id="rs2" placeholder="Текст копии"></textarea></label>
+  <button class="btn alt" id="rst">Восстановить</button>`;
 }
 function showForm(d){
   const k=d.kb||['','','',''];
