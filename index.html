@@ -73,6 +73,11 @@ textarea.f{min-height:120px;resize:vertical}
 .cmb{min-height:40px;padding:0 16px;border:0;border-radius:99px;background:var(--tint);color:var(--primary-dark);font-weight:500}
 .cmb.on{background:var(--pink);color:#fff}
 .mu{color:var(--muted);font-size:14px}
+.rgn{display:block;margin-top:2px}
+.rgd{margin-top:22px}
+.rgd summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--primary-dark)}
+.rgrid{display:grid;grid-template-columns:96px 1fr 1fr;gap:8px;align-items:center;margin-top:10px}
+.rgrid .f{margin:0}
 .search{padding-right:8px}
 .pill{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:0;border-radius:99px;background:var(--lavender);color:var(--primary-dark);font:600 14px Inter,sans-serif}
 .pill .ic{width:18px;height:18px}
@@ -270,6 +275,32 @@ function wClick(e){
 }
 // ---- Дневник: простой журнал съеденного с суммой за день (без норм и целей) ----
 let DI={};try{DI=JSON.parse(localStorage.getItem('diary')||'{}')}catch(e){}
+// Личные диапазоны задаёт пользователь сам; они лежат только в его браузере и не зашиты в код сайта
+let RG={};try{RG=JSON.parse(localStorage.getItem('ranges')||'{}')}catch(e){}
+const saveRG=()=>{try{localStorage.setItem('ranges',JSON.stringify(RG))}catch(e){alert('Браузер не даёт сохранить диапазоны.')}};
+const RGN={k:'ккал',p:'белки',f:'жиры',c:'углеводы'};
+function rg(f,v){const r=RG[f];if(!r||(r[0]==null&&r[1]==null))return'';const[a,b]=r,st=a!=null&&v<a?'ниже':b!=null&&v>b?'выше':'в диапазоне';return `<small class="rgn">${a??'…'}–${b??'…'} · ${st}</small>`}
+function needLine(sum){
+  const lo=['p','f','c'].filter(f=>RG[f]&&RG[f][0]!=null&&sum(f)<RG[f][0]);if(!lo.length)return'';
+  const gap=f=>(RG[f][0]-sum(f))/RG[f][0],top=[...lo].sort((x,y)=>gap(y)-gap(x))[0];
+  return `<p class="src">Ниже минимума диапазона: ${lo.map(f=>RGN[f]).join(', ')}. <button class="reset" data-need="${top}" style="min-height:0;padding:0">Подобрать блюдо</button></p>`;
+}
+function rgEditor(){
+  const row=(f,l)=>{const r=RG[f]||[];return `<span class="mu">${l}</span><input class="f" inputmode="decimal" id="rg-${f}0" placeholder="от" value="${r[0]??''}"><input class="f" inputmode="decimal" id="rg-${f}1" placeholder="до" value="${r[1]??''}">`};
+  return `<details class="rgd"><summary>Мои диапазоны</summary><p class="mu">Задаёте вы сами. Хранятся только на этом устройстве и никуда не отправляются (кроме вашей резервной копии).</p>
+  <div class="rgrid">${row('k','ккал')}${row('p','белки, г')}${row('f','жиры, г')}${row('c','углеводы, г')}</div>
+  <button class="btn alt" id="rgs">Сохранить диапазоны</button><button class="btn alt" id="rgc">Очистить</button></details>`;
+}
+function saveRanges(){
+  const out={};
+  for(const f of ['k','p','f','c']){
+    const a=num($('#rg-'+f+'0').value),b=num($('#rg-'+f+'1').value);
+    if(a!=null&&b!=null&&a>b){alert('В диапазоне «'+RGN[f]+'» минимум больше максимума. Проверьте числа.');return}
+    if(a!=null||b!=null)out[f]=[a,b];
+  }
+  RG=out;saveRG();diaryView();
+}
+function clearRanges(){RG={};saveRG();diaryView()}
 let DAY=new Date().toLocaleDateString('en-CA');
 const saveDi=()=>{try{localStorage.setItem('diary',JSON.stringify(DI))}catch(e){alert('Браузер не даёт сохранить запись.')}};
 const num=v=>{const x=parseFloat(String(v).replace(',','.'));return isNaN(x)?null:x};
@@ -281,13 +312,14 @@ function diaryView(){
   $('#app').innerHTML=`<h1>Дневник</h1>
   <div class="top"><button class="back" data-dd="-1" aria-label="Предыдущий день">${ic('back')}</button><b>${esc(lab)}</b><button class="back" data-dd="1" style="transform:scaleX(-1)" aria-label="Следующий день">${ic('back')}</button></div>
   <div class="cards">${L.length?L.map((e,i)=>`<div class="card"><div style="flex:1;min-width:0;padding:12px 4px 12px 16px"><b style="margin:0;font-size:16px">${esc(e.n)}</b><span class="mu">${e.k!=null?'≈ '+Math.round(e.k)+' ккал':'без КБЖУ'}</span></div><button class="xb" data-dx="${i}" aria-label="Удалить">✕</button></div>`).join(''):'<div class="empty"><span class="hand">пока ничего не добавлено</span></div>'}</div>
-  ${ok.length?`<div class="kbw"><h3>Итого за день<small>≈ приблизительно</small></h3><div class="kb"><div><b>${Math.round(sum('k'))}</b><small>ккал</small></div><div><b>${sum('p')} г</b><small>белки</small></div><div><b>${sum('f')} г</b><small>жиры</small></div><div><b>${sum('c')} г</b><small>углеводы</small></div></div></div>`:''}
+  ${ok.length?`<div class="kbw"><h3>Итого за день<small>≈ приблизительно</small></h3><div class="kb"><div><b>${Math.round(sum('k'))}</b><small>ккал</small>${rg('k',sum('k'))}</div><div><b>${sum('p')} г</b><small>белки</small>${rg('p',sum('p'))}</div><div><b>${sum('f')} г</b><small>жиры</small>${rg('f',sum('f'))}</div><div><b>${sum('c')} г</b><small>углеводы</small>${rg('c',sum('c'))}</div></div></div>`:''}
+  ${ok.length?needLine(sum):''}
   ${L.length>ok.length?`<p class="src">В сумму не вошло блюд без КБЖУ: ${L.length-ok.length}.</p>`:''}
   <h2 class="d-sec">Добавить</h2>
   <input class="f" id="dn" list="dl" placeholder="Рецепт из книги или своё блюдо" autocomplete="off"><datalist id="dl">${R.map(r=>`<option value="${esc(r.title)}">`).join('')}</datalist>
   <label class="lbl">Порций<input class="f" id="dp" inputmode="decimal" value="1"></label>
   <span class="lbl">Свои цифры (если блюда нет в книге)</span><div class="row4">${['ккал','Б','Ж','У'].map((l,i)=>`<input class="f" inputmode="decimal" placeholder="${l}" id="d${i}">`).join('')}</div>
-  <button class="btn" id="dadd">Добавить в день</button>`;
+  <button class="btn" id="dadd">Добавить в день</button>${rgEditor()}`;
 }
 function addEntry(){
   const name=$('#dn').value.trim(),m=num($('#dp').value)||1,v=[0,1,2,3].map(i=>num($('#d'+i).value));
@@ -332,7 +364,7 @@ function onClick(e){
   else if(b=t.closest('.fav')){
     toggleFav(b.dataset.f);b.classList.toggle('on',isFav(b.dataset.f));
     if(location.hash==='#fav')favView();
-  }else if(b=t.closest('[data-dd]')){shiftDay(+b.dataset.dd)}else if(t.closest('#dadd'))addEntry();else if(b=t.closest('[data-dx]')){delEntry(+b.dataset.dx)}
+  }else if(b=t.closest('[data-dd]')){shiftDay(+b.dataset.dd)}else if(t.closest('#rgs'))saveRanges();else if(t.closest('#rgc'))clearRanges();else if(b=t.closest('[data-need]')){S.so=b.dataset.need+'-';location.hash=''}else if(t.closest('#dadd'))addEntry();else if(b=t.closest('[data-dx]')){delEntry(+b.dataset.dx)}
   else if(b=t.closest('.ing li'))b.classList.toggle('done');
   else if(t.closest('#fo')){$('#fp').classList.add('open');$('#fpb').classList.add('open')}
   else if(t.closest('#fpx')||t.closest('#fpo')||t.closest('#fpb')){$('#fp').classList.remove('open');$('#fpb').classList.remove('open')}
@@ -380,7 +412,7 @@ function parse(text){
     steps:merge(body.slice(pi>=0?pi+1:end)).map(x=>clean(x,1)).filter(Boolean),
     kb:kbm?kbm.slice(1,5).map(x=>x.replace(',','.')):null};
 }
-const bkData=()=>JSON.stringify({v:1,fav:FAV,mine:MINE,diary:DI});
+const bkData=()=>JSON.stringify({v:1,fav:FAV,mine:MINE,diary:DI,ranges:RG});
 const bkSay=t=>{const e=$('#bs');if(e)e.textContent=t};
 function bkDownload(){
   try{
@@ -409,6 +441,7 @@ function restore(){
   (d.mine||[]).forEach(r=>{if(r&&r.id&&typeof r.title==='string'&&Array.isArray(r.ingredients)&&!ids.has(r.id)){r.steps=Array.isArray(r.steps)?r.steps:[];MINE.push(r);prep(r);R.push(r);n++}});
   FAV=[...new Set([...FAV,...(d.fav||[]).map(String)])].filter(x=>x!=='undefined');
   Object.entries(d.diary||{}).forEach(([k,v])=>{if(!DI[k]&&Array.isArray(v))DI[k]=v});
+  if(d.ranges&&typeof d.ranges==='object'&&!Object.keys(RG).length){RG=d.ranges;saveRG()}
   saveMine();saveDi();try{localStorage.setItem('fav',JSON.stringify(FAV))}catch(e){}
   alert('Готово. Добавлено своих рецептов: '+n+'.');location.hash='';
 }
