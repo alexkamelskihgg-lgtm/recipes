@@ -8,13 +8,13 @@ The alternate mode is a mobile-first terminal theme. RecipeBook remains the defa
 - Timers persist independently across reloads. A timer in an inactive profile cannot play a sound; return to that profile to see its status. Browser background restrictions apply.
 - The central RNG button works in both profiles; terminal category/group filters also affect the wheel.
 - Terminal UI sounds are short original synthesized cues; the sound setting disables UI cues, not the cooking timer alarm.
-- 195 draft recipes in eight thematic groups, including variants with different sauces/marinades/fillings. Quantities and cooking times are estimates from the recipe author, not kitchen-tested. Approximate macros are estimated from general ingredient composition, not a verified nutrition database; use packaging values for precision.
+- 23 curated recipes. Old saved dishes are loaded from terminal-legacy.json when referenced by favorites, plans or notes. Quantities and cooking times are estimates from the recipe author, not kitchen-tested. Approximate macros are estimated from general ingredient composition, not a verified nutrition database; use packaging values for precision.
 - Meat safety guidance: https://www.foodsafety.gov/food-safety-charts/safe-minimum-internal-temperatures
 - Fonts: JetBrains Mono and IBM Plex Sans for the terminal. System fallbacks are provided if fonts cannot be loaded.
 
 ## Manual smoke test before deployment
 1. In the classic mode add a favorite, note, personal recipe, stock item, diary entry and week plan.
-2. Switch to the terminal from the homepage; verify an independent empty personal profile and 195 starting recipes. Add data in every section, then switch back and verify classic data remains intact.
+2. Switch to the terminal from the homepage; verify an independent empty personal profile and 23 starting recipes. Add data in every section, then switch back and verify classic data remains intact.
 3. Open a terminal recipe; verify ingredient scaling, timer start/+1/close, stars, notes, cooking confirmation and week plan. Verify warehouse → supply transfer.
 4. Export both backups; verify each imports only into its originating mode. Test a pre-existing classic backup without a mode field.
 5. Open and close RNG during spin, retry with a group filter and open the result. Verify all tabs at widths 320/360/390px and one real phone.
