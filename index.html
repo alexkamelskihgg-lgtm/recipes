@@ -144,7 +144,7 @@ textarea.f{min-height:120px;resize:vertical}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:rgba(255,255,255,.96);border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom);backdrop-filter:blur(10px)}
 nav a{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 10px;color:var(--muted);text-decoration:none;font-size:12px;font-weight:500}
 nav a.on{color:var(--pink)}nav a.on::after{content:"";position:absolute;bottom:3px;width:22px;height:2px;border-radius:2px;background:var(--pink)}
-</style><link rel="stylesheet" href="terminal.css"></head><body>
+</style><link rel="stylesheet" href="terminal.css?v=1.2"></head><body>
 <main id="app" class="wrap"></main><div id="tmr" class="tmr"></div><nav id="nav"></nav>
 <script>
 // Profile isolation: original keys retain their exact names.
@@ -173,7 +173,20 @@ const ic=(n,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24" fill="none" stroke=
 
 const MEALS=['Завтрак','Обед','Ужин','Ланчбокс'];
 // Продуктовые фильтры определяются по составу (и по тегам), поэтому старые рецепты работают без правок.
-const PRODUCTS=[['Творог',/творог/],['Греческий йогурт',/греческ\S* йогурт/],['Яйца',/яйц|яичн/],['Курица',/кур[иы]/],
+const METHODS=['Сковорода','Духовка','Гриль','Фритюр','Кастрюля','Без нагрева'];
+const TASTES=['Острое','Сырное','Хрустящее','Сливочное','Секретные протоколы'];
+const PRODUCTS=TERMINAL?[
+ ['Крупы',/(^|\s)(рис|гречка|гречневая крупа|овсяные хлопья|овсянка|булгур|киноа|пшено|манка|кускус|кус-кус|кукурузная крупа)(?=\s|$|,)/],
+ ['Паста',/^(паста(?! кочудян| томатная)|макарон|спагетти|пенне|лингвини|листы лазаньи|каннеллони|паппарделле|феттучини|рожки)/],
+ ['Лапша',/лапш|удон|^соба|фунчоз/],['Картофель',/^картоф/],
+ ['Курица',/^куриц|^курин|цыплен/],['Индейка',/индейк/],['Утка',/утин|утка/],
+ ['Мясо',/говядин|говяжий фарш|свинин|свин[аы]|телятин|баран|бекон|колбас|салями|сосиск|ветчин|прошутто/],
+ ['Фарш',/фарш/],['Бекон',/бекон/],['Яйца',/яйц|желток/],
+ ['Сыр',/сыр|чеддер|пармезан|моцарелл|грюйер|сулугуни|фета|проволоне|эмменталь|горгонзола|фонтина|рикотта|маскарпоне/],
+ ['Творог',/творог/],['Молочное',/молоко|сливки|кефир|сметан|йогурт|сливочное масло/],
+ ['Овощи',/помидор|огурц|баклажан|картофель|капуста|болгарский перец|кабачок|шпинат|морковь|томаты/],
+ ['Бобовые',/фасол|^нут|горошек|тофу/],['Мука',/мука/],['Хлеб и лепёшки',/хлеб|багет|пита$|тортилья|лаваш|чиабатта|булочки/]
+]:[['Творог',/творог/],['Греческий йогурт',/греческ\S* йогурт/],['Яйца',/яйц|яичн/],['Курица',/кур[иы]/],
 ['Мясо',/индейк|говяд|свинин|телятин|баранин/],['Рыба',/рыб|лосос|треск|хек|тунец|форел|семг/],['Морепродукты',/креветк|кальмар|мидии/],
 ['Фрукты',/банан|яблок|ягод|груш|апельсин|клубник|малин|персик|манго/],
 ['Овощи',/кабачок|помидор|томат(?!н)|огурец|морков|капуст|брокколи|тыкв|баклажан|болгарск|перцы|шпинат|картофел/],
@@ -181,7 +194,7 @@ const PRODUCTS=[['Творог',/творог/],['Греческий йогур�
 // «Десерт»: срабатывает, если в составе есть минимум 2 разных «сладких» признака (или явный тег «десерт»)
 const SWEET=[/сахзам|сахар|подсластител|эритрит|аллюлоз|стеви/,/ванил/,/какао|шоколад/,/сироп|(^|\s)мед(\s|,|$)|джем|варень|сгущ|карамел/];
 
-let R=[],MS=[],PS=[],GS=[],FAV=[],S={raw:'',q:'',so:'',m:new Set(),p:new Set(),a:new Set(),g:new Set()};
+let R=[],MS=[],PS=[],GS=[],FAV=[],S={raw:'',q:'',so:'',m:new Set(),p:new Set(),a:new Set(),g:new Set(),method:new Set(),taste:new Set()};
 try{FAV=JSON.parse(storage.getItem('fav')||'[]')}catch(e){}
 FAV=FAV.filter(x=>x!=='undefined');
 let MINE=[];try{MINE=JSON.parse(storage.getItem('mine')||'[]')}catch(e){}
@@ -193,13 +206,13 @@ function prep(r){
   const cats=Array.isArray(r.categories)&&r.categories.length?r.categories:[r.category];
   const m=new Set(cats.filter(Boolean));
   (r.tags||[]).forEach(t=>{if(low(t)==='ланчбокс')m.add('Ланчбокс')});
-  const ing=(r.ingredients||[]).map(low);
+  const ing=(r.ingredients||[]).map(i=>TERMINAL?low(i).split(/\s+[—–-]\s+/)[0].trim():low(i));
   r._m=[...m];
   const kb=r.kbzhu,en=kb?4*kb.p+9*kb.f+4*kb.c:0;   // акценты: доля калорий, которую даёт каждый макронутриент
   r._a=en>0?[...(4*kb.p/en>=.35?['Белок']:[]),...(9*kb.f/en>=.35?['Жиры']:[]),...(4*kb.c/en>=.55?['Углеводы']:[])]:[];
   if(en>0&&!r._a.length)r._a=['Баланс'];
-  const sweet=SWEET.filter(re=>ing.some(l=>re.test(l))).length>=2||(r.tags||[]).some(t=>low(t)==='десерт');
-  r._p=[...(sweet?['Десерт']:[]),...PRODUCTS.filter(([n,re])=>ing.some(l=>re.test(l))||(r.tags||[]).some(t=>low(t)===low(n))).map(p=>p[0])];
+  const sweet=!TERMINAL&&SWEET.filter(re=>ing.some(l=>re.test(l))).length>=2||(r.tags||[]).some(t=>low(t)==='десерт');
+  r._p=[...(sweet?['Десерт']:[]),...PRODUCTS.filter(([n,re])=>ing.some(l=>re.test(l))||!TERMINAL&&(r.tags||[]).some(t=>low(t)===low(n))).map(p=>p[0])];
   r._t=(r.tags||[]).filter(t=>low(t)!=='ланчбокс'&&!r._p.some(p=>low(p)===low(t)));
   r._g=r.group||'';
   r._h=low([r.title,...(r.ingredients||[]),...(r.tags||[]),r._g,...r._p].join(' '));
@@ -222,9 +235,9 @@ async function init(){
     }
   }
   R=[...R,...MINE];R.forEach(prep);
-  GS=[...new Set(R.filter(r=>!r.retired).map(r=>r._g).filter(Boolean))];
+  GS=[...new Set(R.filter(r=>!r.retired).map(r=>r._g).filter(g=>g&&!TASTES.includes(g)))];
   MS=[...new Set([...MEALS,...R.flatMap(r=>r._m)])];
-  PS=['Десерт',...PRODUCTS.map(p=>p[0])].filter(n=>R.some(r=>r._p.includes(n)));
+  PS=['Десерт',...PRODUCTS.map(p=>p[0])].filter(n=>R.some(r=>!r.retired&&r._p.includes(n)));
   addEventListener('hashchange',route);$('#app').addEventListener('click',onClick);
   $('#app').addEventListener('change',e=>{const d0=e.target.dataset;if(d0&&d0.sc&&/^#[0-9a-f]{6}$/i.test(e.target.value)){stOf(d0.sc).color=e.target.value;savePST();stockList();return}if(d0&&d0.sl){const v=e.target.value.trim();if(v){stOf(d0.sl).label=v;savePST();stockList()}return}if(e.target.id==='so'){S.so=e.target.value;upd();return}if(e.target.id==='rf'&&e.target.files[0]){const fr=new FileReader();fr.onload=()=>{$('#rs2').value=fr.result};fr.readAsText(e.target.files[0])}});
   $('#app').addEventListener('input',e=>{if(e.target.id==='nt'&&CUR){noteOf(CUR.id).n=e.target.value;saveNT()}else if(e.target.id==='sq'){SQ=e.target.value;stockList()}});
@@ -250,7 +263,7 @@ function listView(){
   $('#app').classList.add('wide');
   $('#app').innerHTML=`<div class="lv"><div class="fpb" id="fpb"></div>
   <aside class="fp" id="fp"><div class="fph"><h2>Фильтры</h2><button class="back" id="fpx">Закрыть</button></div>
-    ${TERMINAL?'<h3 class="fpt">Классы протоколов</h3><div class="flow" id="gs-filter"></div>':''}<h3 class="fpt">Продукты</h3><div class="flow" id="ps"></div>
+    ${TERMINAL?'<h3 class="fpt">Классы протоколов</h3><div class="flow" id="gs-filter"></div><h3 class="fpt">Приготовление</h3><div class="flow" id="method"></div><h3 class="fpt">Вкус и особенности</h3><div class="flow" id="taste"></div>':''}<h3 class="fpt">Продукты</h3><div class="flow" id="ps"></div>
     <h3 class="fpt">Акценты</h3><div class="flow" id="as"></div>
     <h3 class="fpt">Сортировка</h3><select class="f" id="so">${SORTS.map(([v,t])=>`<option value="${v}"${v===S.so?' selected':''}>${t}</option>`).join('')}</select>
     <button class="btn" id="fpo">Показать</button><button class="reset" id="rs" hidden>Сбросить всё</button></aside>
@@ -276,10 +289,13 @@ function upd(){
   const chip=(n,k,on,x='')=>`<button class="chip ${k}${on?' on':''}" data-k="${k}" data-n="${esc(n)}">${esc(n)}${x}</button>`;
   $('#ms').innerHTML=chip('Все','meal',!S.m.size)+MS.map(n=>chip(n,'meal',S.m.has(n))).join('');
   if(TERMINAL)$('#gs-filter').innerHTML=GS.map(n=>chip(n,'group',S.g.has(n))).join('');
+  if(TERMINAL)for(const [k,names] of [['method',METHODS],['taste',TASTES]]){
+    $('#'+k).innerHTML=names.map(n=>chip(n,k,S[k].has(n))).join('');
+  }
   $('#ps').innerHTML=PS.map(n=>chip(n,'prod',S.p.has(n))).join('');
   $('#as').innerHTML=AC.map(n=>chip(n,'acc',S.a.has(n))).join('');
-  $('#tg').innerHTML=[...S.g].map(n=>chip(n,'group',true,' ✕')).join('')+[...S.p].map(n=>chip(n,'prod',true,' ✕')).join('')+[...S.a].map(n=>chip(n,'acc',true,' ✕')).join('');
-  const nf=S.g.size+S.p.size+S.a.size+(S.so?1:0);
+  $('#tg').innerHTML=['method','taste'].flatMap(k=>[...S[k]].map(n=>chip(n,k,true,' ✕'))).join('')+[...S.g].map(n=>chip(n,'group',true,' ✕')).join('')+[...S.p].map(n=>chip(n,'prod',true,' ✕')).join('')+[...S.a].map(n=>chip(n,'acc',true,' ✕')).join('');
+  const nf=S.method.size+S.taste.size+S.g.size+S.p.size+S.a.size+(S.so?1:0);
   $('#fc').hidden=!nf;$('#fc').textContent=nf;
   $('#rs').hidden=!(S.q||S.m.size||nf);
   const f=sortList(pick(S.m));
@@ -454,8 +470,19 @@ const CATL=[
 ['Паста',/паста|спагетти|феттучини|лапш|ньокки/,4,'г'],['Мёд',/(^|\s)мед(\s|,|$)/,5,'г'],['Фасоль консервированная',/фасол/,5,'г'],['Нут',/(^|\s)нут/,5,'г'],
 ['Соевый соус',/соев/,5,'мл'],['Хлеб и лепёшки',/хлеб|лаваш|тортиль|чиабатт|фокачч/,4,'г'],['Какао',/какао/,5,'г'],['Кофе',/кофе/,5,'г'],
 ['Хумус',/хумус/,5,'г'],['Оливки',/оливк|маслин/,5,'г'],['Каперсы',/каперс/,5,'г'],['Желатин',/желатин/,5,'г'],['Савоярди',/савоярди/,5,'г'],['Крахмал',/крахмал/,5,'г']];
+// Keep distinct ingredients separate before applying broad classic aliases.
+const terminalStock=new Map();
+for(const [cat,u,names] of [
+ [0,'г','чеддер|грюйер|сулугуни|проволоне|эмменталь|горгонзола|фонтина|маскарпоне|сыр адыгейский'],
+ [1,'г','утиная грудка|куриные сердца|свиная вырезка|свиные рёбра|бараний фарш|телятина|цыплёнок|свиные колбаски|салями'],
+ [3,'г','красный лук|огурцы маринованные|лимонная цедра|персик|вишня|базилик|петрушка|укроп|кинза|кабачок|баклажан'],
+ [4,'г','удон готовый|соба|каннеллони|лингвини|спагетти|макароны|паппарделле|рис арборио|кукурузные хлопья|тортилья|лаваш|чиабатта|хлеб ржаной|сухари панко|паста пенне|паста рожки|ньокки картофельные'],
+ [5,'г','хлопья чили|кукурузная мука|арахисовая паста|кедровые орехи|томаты протёртые|нут сухой'],
+ [5,'мл','рисовый уксус|уксус яблочный|уксус винный|уксус бальзамический|лимонный сок|сок лайма|апельсиновый сок|яблочный сок|бульон говяжий|бульон овощной|вода']
+])for(const key of names.split('|'))terminalStock.set(low(key),{key:low(key),name:cap(key),cat:CATS[cat],u});
 function prodOf(t){
   const x=String(t).toLowerCase().replace(/ё/g,'е').trim();
+  if(TERMINAL&&terminalStock.has(x))return terminalStock.get(x);
   if(TERMINAL){const a=[['Куриные крылья',/крылья/,1],['Паста кочудян',/кочудян/,5],['Зелёный лук',/зеленый лук/,3],['Панировочные сухари',/сухари/,4],['Говяжий фарш',/говяж.*фарш/,1],['Говядина',/говядин/,1],['Свинина',/свинин/,1],['Бекон',/бекон/,1],['Сосиски',/сосиск/,1],['Колбаса',/колбас/,1],['Пельмени',/пельмен/,4],['Булочки',/булочк/,4],['Горчица',/горчиц/,5],['Кетчуп',/кетчуп/,5],['Майонез',/майонез/,5]].find(z=>z[1].test(x));if(a)return{key:a[0].toLowerCase(),name:a[0],cat:CATS[a[2]],u:'г'}}
   const m=CATL.find(c=>c[1].test(x));
   return m?{key:m[0].toLowerCase(),name:m[0],cat:CATS[m[2]],u:m[3]}:{key:'x:'+x.replace(/\s+/g,' '),name:cap(String(t).trim()),cat:CATS[6],u:'г'};
@@ -650,7 +677,7 @@ function togglePlan(){
   saveSHP();const b=$('#pl');if(b)b.textContent=SHP.plan[r.id]?'Убрать из плана на неделю':'В план на неделю';
 }
 // ---- Колесо выбора: крутится по текущим фильтрам; без выбранного приёма пищи берёт его по времени суток ----
-const pick=m=>{const ws=S.q.split(/\s+/).filter(Boolean);return R.filter(r=>!r.retired&&(!m.size||r._m.some(x=>m.has(x)))&&(!S.p.size||r._p.some(x=>S.p.has(x)))&&(!S.a.size||r._a.some(x=>S.a.has(x)))&&(!S.g.size||S.g.has(r._g))&&ws.every(w=>r._h.includes(w)))};
+const pick=m=>{const ws=S.q.split(/\s+/).filter(Boolean);return R.filter(r=>!r.retired&&(!m.size||r._m.some(x=>m.has(x)))&&(!S.p.size||r._p.some(x=>S.p.has(x)))&&(!S.a.size||r._a.some(x=>S.a.has(x)))&&(!S.g.size||S.g.has(r._g))&&(!S.method.size||r.tags?.some(t=>S.method.has(t)))&&(!S.taste.size||r.tags?.some(t=>S.taste.has(t)))&&ws.every(w=>r._h.includes(w)))};
 const W={all:false,items:[],rot:0};
 const rnd=n=>Math.floor(Math.random()*n);
 function wPool(){
@@ -696,7 +723,7 @@ function wBuild(){
       return `<path d="M100 100L${x0} ${y0}A98 98 0 ${seg>=180?1:0} 1 ${x1} ${y1}Z" fill="#080808" stroke="#fff" stroke-width=".8"/><g class="wl" data-cx="${x}" data-cy="${y}" fill="white" text-anchor="middle" font-family="monospace" font-size="8.2"><title>${esc(r.title)}</title>${fit.map((w,j)=>`<text x="${x}" y="${y+2.7+(j-(fit.length-1)/2)*10}">${esc(w)}</text>`).join('')}</g>`;
     }
     return `<path d="M100 100L${x0} ${y0}A98 98 0 ${seg>=180?1:0} 1 ${x1} ${y1}Z" fill="${c[0]}"/><text class="wl" data-i="${i}" y="103" font-size="${fs}" font-weight="500" font-family="${TERMINAL?'JetBrains Mono,monospace':'Caveat,cursive'}" fill="${c[1]}">${esc(t)}</text>`}).join('');
-  const parts=[...(auto?[auto+' (по времени суток)']:[...S.m]),...S.p,...S.a,...S.g,...(S.raw.trim()?['«'+S.raw.trim()+'»']:[])];
+  const parts=[...(auto?[auto+' (по времени суток)']:[...S.m]),...S.p,...S.a,...S.g,...S.method,...S.taste,...(S.raw.trim()?['«'+S.raw.trim()+'»']:[])];
   m.innerHTML=`<div class="wrap" style="padding-bottom:30px"><div class="top"><h2 style="margin:0">${modeLabel('Выбрать за меня','RNG / выбор блюда')}</h2><button class="back" id="wx">Закрыть</button></div>
   <p class="mu">Из: ${esc(parts.length?parts.join(', '):'всех рецептов')}. Подходит рецептов: ${list.length}${list.length>6?', в колесе 6 случайных':''}.</p>
   ${n>1?`<div class="wheel"><div class="ptr"></div><svg id="wsv" viewBox="0 0 200 200">${sl}<circle cx="100" cy="100" r="14" fill="#fff"/></svg></div><div id="wr"></div><button class="btn pk" id="ws">Крутить</button><button class="btn alt" id="wn">Выбрать другие варианты</button>`:n?'<div id="wr"></div>':'<div class="empty"><span class="hand">ничего не нашлось</span><br>Закройте окно и ослабьте фильтры.</div>'}
@@ -795,9 +822,9 @@ function onClick(e){
     try{localStorage.setItem(MODE_KEY,TERMINAL?'classic':'terminal');location.replace(location.pathname+location.search+'#');location.reload()}catch(e){alert('Не удалось сохранить режим.')}
   }else if(t.closest('#profile-sound')){SOUND=!SOUND;try{storage.setItem('sound',SOUND?'on':'off')}catch(e){};listView();if(SOUND)uiSound('result')}
   else if(b=t.closest('.chip')){
-    const n=b.dataset.n,k=b.dataset.k,s=k==='meal'?S.m:k==='acc'?S.a:k==='group'?S.g:S.p;
+    const n=b.dataset.n,k=b.dataset.k,s=k==='method'||k==='taste'?S[k]:k==='meal'?S.m:k==='acc'?S.a:k==='group'?S.g:S.p;
     if(n==='Все')S.m.clear();else s.has(n)?s.delete(n):s.add(n);upd();
-  }else if(t.closest('#rs')){S.raw='';S.q='';S.so='';S.m.clear();S.p.clear();S.a.clear();S.g.clear();$('#q').value='';$('#so').value='';upd()}
+  }else if(t.closest('#rs')){S.raw='';S.q='';S.so='';S.m.clear();S.p.clear();S.a.clear();S.g.clear();S.method.clear();S.taste.clear();$('#q').value='';$('#so').value='';upd()}
   else if(b=t.closest('.fav')){
     toggleFav(b.dataset.f);b.classList.toggle('on',isFav(b.dataset.f));
     if(location.hash==='#fav')favView();
