@@ -38,13 +38,13 @@ nav a{min-width:0;text-align:center}
 [data-theme=terminal] .btn.alt{border:1px solid var(--border);background:var(--surface)}
 [data-theme=terminal] .add{font-size:11px;padding:0 8px;min-height:34px}
 [data-theme=terminal] .search{border:1px solid var(--border);padding-right:14px}
-[data-theme=terminal] .reset,.back{color:var(--primary-dark)}
+[data-theme=terminal] :is(.reset,.back){color:var(--primary-dark)}
 [data-theme=terminal] .hand{font-size:16px;color:var(--primary-dark);font-weight:600}
 [data-theme=terminal] .steps li::before{border-radius:2px;font-family:'JetBrains Mono',monospace}
 [data-theme=terminal] .kb div{border-color:var(--border)}
 [data-theme=terminal] .kb b{font-size:17px}
 [data-theme=terminal] .kb small{font-size:12px}
-[data-theme=terminal] .fav.on,.stars button.on,.hrt{color:#dcc080}
+[data-theme=terminal] :is(.fav.on,.stars button.on,.hrt){color:#dcc080}
 [data-theme=terminal] .seg a.on{border:1px solid var(--accent);box-shadow:none}
 [data-theme=terminal] .stbtns button.on{color:#101719}
 [data-theme=terminal] .tr.done{background:#dcc080;color:#101719}
