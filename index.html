@@ -144,7 +144,7 @@ textarea.f{min-height:120px;resize:vertical}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:rgba(255,255,255,.96);border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom);backdrop-filter:blur(10px)}
 nav a{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 10px;color:var(--muted);text-decoration:none;font-size:12px;font-weight:500}
 nav a.on{color:var(--pink)}nav a.on::after{content:"";position:absolute;bottom:3px;width:22px;height:2px;border-radius:2px;background:var(--pink)}
-</style><link rel="stylesheet" href="terminal.css?v=1.2"></head><body>
+</style><link rel="stylesheet" href="terminal.css?v=1.2"><link rel="stylesheet" href="recipebook-glass.css?v=2.0.3"></head><body>
 <main id="app" class="wrap"></main><div id="tmr" class="tmr"></div><nav id="nav"></nav>
 <script>
 // Profile isolation: original keys retain their exact names.
@@ -249,12 +249,25 @@ function route(){
   document.documentElement.dataset.section=h==='#fav'?'marks':h==='#diary'?'journal':h==='#stock'||h==='#shop'?'warehouse':'archive';
   document.title=modeLabel('Рецепты','ХРЮЧЕВО.exe');
   if(h.startsWith('#r-'))detail(decodeURIComponent(h.slice(3)));
-  else if(h==='#fav')favView();else if(h==='#diary')diaryView();else if(h==='#add')addView();else if(h==='#stock'||h==='#shop')(h==='#shop'?shopView:stockView)();else listView();
+  else if(!TERMINAL&&h==='#rng')wBuild();else if(h==='#fav')favView();else if(h==='#diary')diaryView();else if(h==='#add')addView();else if(h==='#stock'||h==='#shop')(h==='#shop'?shopView:stockView)();else listView();
   const t=h==='#fav'||h==='#diary'||h==='#stock'?h:h==='#shop'?'#stock':'';
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.t===t));
+  if(!TERMINAL){const idx=h==='#fav'?1:h==='#rng'?2:h==='#diary'?3:h==='#stock'||h==='#shop'?4:0;
+    const nav=$('#nav');nav.style.setProperty('--nav-index',idx);nav.style.setProperty('--nav-tint',['#e4d4f6','#f5dcef','#e5d8f7','#d6e8fa','#d3efeb'][idx]);
+    [...nav.children].forEach((el,i)=>{if(i===idx)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});
+  }
   scrollTo(0,0);
 }
+// A time estimate uses the upper duration of each timed step, plus 3 min per untimed step.
+function glassTime(r){
+ const given=Number(r.timeMinutes);let total=0,found=false;
+ if(Number.isFinite(given)&&given>0)total=given;
+ else{for(const s of r.steps||[]){let step=0;for(const m of s.matchAll(DUR)){let n=Number((m[2]||m[1]).replace(',','.'));if(/^сек/.test(m[3]))n/=60;if(/^час/.test(m[3]))n*=60;if(/с каждой стороны|с обеих сторон|на каждую сторону/i.test(s))n*=2;step+=n;found=true}total+=step||3}if(!found)return 'Время не указано';total=Math.max(5,Math.ceil(total/5)*5)}
+ const h=Math.floor(total/60),m=total%60;return (given>0?'':'≈ ')+(h?h+' ч'+(m?' ':''):'')+(m?m+' мин':'');
+}
+const glassMacros=r=>{const k=r.kbzhu;return k?'<div class="gc-macros" title="'+esc(k.per||'КБЖУ')+'"><span class="gc-energy">'+esc(k.kcal??'—')+' ккал</span><span>Б <strong>'+esc(k.p??'—')+'</strong></span><span>Ж <strong>'+esc(k.f??'—')+'</strong></span><span>У <strong>'+esc(k.c??'—')+'</strong></span><small>'+esc(/порц/.test(k.per||'')?'на порцию':k.per||'')+'</small></div>':''};
 const card=r=>{
+  if(!TERMINAL)return `<article class="card gc"><a href="#r-${esc(r.id)}"><div class="gc-top"><span>${esc(r._m[0]||'Рецепт')}</span><small class="gc-time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>${esc(glassTime(r))}</small></div><b>${esc(r.title)}</b>${glassMacros(r)}${NT[r.id]?.r?'<small class="gc-rate">★ '+esc(NT[r.id].r)+'</small>':''}</a><button class="fav${isFav(r.id)?' on':''}" data-f="${esc(r.id)}" aria-label="Избранное" aria-pressed="${isFav(r.id)}">${ic('heart')}</button></article>`;
   const tg=[...r._p,...r._t].slice(0,2);
   return `<article class="card"><a href="#r-${esc(r.id)}"><b>${esc(r.title)}</b><div class="tags">${r._m.slice(0,2).map(m=>`<span class="tag">${esc(m)}</span>`).join('')}${tg.map(x=>`<span class="tag p">${esc(cap(x))}</span>`).join('')}${NT[r.id]&&NT[r.id].r?`<span class="tag">★ ${NT[r.id].r}</span>`:''}</div></a>
   <button class="fav${isFav(r.id)?' on':''}" data-f="${esc(r.id)}" aria-label="Избранное">${ic('heart')}</button></article>`;
@@ -267,12 +280,12 @@ function listView(){
     <h3 class="fpt">Акценты</h3><div class="flow" id="as"></div>
     <h3 class="fpt">Сортировка</h3><select class="f" id="so">${SORTS.map(([v,t])=>`<option value="${v}"${v===S.so?' selected':''}>${t}</option>`).join('')}</select>
     <button class="btn" id="fpo">Показать</button><button class="reset" id="rs" hidden>Сбросить всё</button></aside>
-  <section><div class="modebar"><button class="mode-switch" id="profile-mode" aria-label="Переключить режим">${TERMINAL?'← RecipeBook':'ХРЮЧЕВО.exe ↗'}</button>${TERMINAL?`<button id="profile-sound" class="mode-switch" aria-pressed="${SOUND}">Звук: ${SOUND?'вкл':'выкл'}</button>`:''}</div>
-  <h1>${modeLabel('Рецепты','ХРЮЧЕВО.exe')} ${TERMINAL?'':ic('heart','hrt')}<a class="add" href="#add">${modeLabel('+ Свой рецепт','+Протокол')}</a></h1>
+  <section><div class="modebar">${TERMINAL?'':'<span class="glass-brand">RecipeBook</span>'}<button class="mode-switch" id="profile-mode" aria-label="Переключить режим">${TERMINAL?'← RecipeBook':'ХРЮЧЕВО.exe ↗'}</button>${TERMINAL?`<button id="profile-sound" class="mode-switch" aria-pressed="${SOUND}">Звук: ${SOUND?'вкл':'выкл'}</button>`:''}</div>
+  <h1>${modeLabel('Рецепты','ХРЮЧЕВО.exe')} ${TERMINAL?'':ic('heart','hrt')}<a class="add" href="#add" aria-label="${modeLabel('Свой рецепт','Новый протокол')}">${(TERMINAL?'+Протокол':'<span class="glass-add-plus" aria-hidden="true">+</span><span class="glass-add-label">Свой рецепт</span>')}</a></h1>
   ${TERMINAL?`<div class="archive-meta">АРХИВ / ${R.filter(r=>!r.retired).length} ПРОТОКОЛОВ</div>`:''}
     <label class="search">${ic('search')}<input id="q" type="search" placeholder="Название, ингредиент, тег" autocomplete="off" value="${esc(S.raw)}"></label>
     <div class="scroll" id="ms"></div>
-    <div class="frow"><button class="fbtn" id="fo">${ic('sliders')}Фильтры <b id="fc" hidden></b></button><span id="tg" class="flow" style="margin:0"></span></div>
+    <div class="frow"><button class="fbtn" id="fo">${ic('sliders')}Фильтры <b id="fc" hidden></b></button><span id="tg" class="flow" style="margin:0"></span>${TERMINAL?'':'<span class="glass-count" id="glass-count"></span>'}</div>
     <div class="cards" id="res"></div></section></div>`;
   $('#q').oninput=e=>{S.raw=e.target.value;S.q=low(S.raw.trim());upd()};
   upd();
@@ -285,7 +298,10 @@ const sortList=f=>{if(!S.so)return f;
   if(S.so==='r-')return [...f].sort((a,b)=>((NT[b.id]&&NT[b.id].r)||0)-((NT[a.id]&&NT[a.id].r)||0));
   const k=S.so[0],d=S.so[1]==='-'?-1:1;
   return [...f].sort((a,b)=>{const x=gram(a,k),y=gram(b,k);return x==null&&y==null?0:x==null?1:y==null?-1:(x-y)*d})};
-function upd(){
+let classicLimit=12;
+function upd(keep=false){
+  if(!keep)classicLimit=12;
+  const oldScroll=$('#ms').scrollLeft;
   const chip=(n,k,on,x='')=>`<button class="chip ${k}${on?' on':''}" data-k="${k}" data-n="${esc(n)}">${esc(n)}${x}</button>`;
   $('#ms').innerHTML=chip('Все','meal',!S.m.size)+MS.map(n=>chip(n,'meal',S.m.has(n))).join('');
   if(TERMINAL)$('#gs-filter').innerHTML=GS.map(n=>chip(n,'group',S.g.has(n))).join('');
@@ -293,6 +309,7 @@ function upd(){
     $('#'+k).innerHTML=names.map(n=>chip(n,k,S[k].has(n))).join('');
   }
   $('#ps').innerHTML=PS.map(n=>chip(n,'prod',S.p.has(n))).join('');
+  $('#ms').scrollLeft=oldScroll;
   $('#as').innerHTML=AC.map(n=>chip(n,'acc',S.a.has(n))).join('');
   $('#tg').innerHTML=['method','taste'].flatMap(k=>[...S[k]].map(n=>chip(n,k,true,' ✕'))).join('')+[...S.g].map(n=>chip(n,'group',true,' ✕')).join('')+[...S.p].map(n=>chip(n,'prod',true,' ✕')).join('')+[...S.a].map(n=>chip(n,'acc',true,' ✕')).join('');
   const nf=S.method.size+S.taste.size+S.g.size+S.p.size+S.a.size+(S.so?1:0);
@@ -300,7 +317,8 @@ function upd(){
   $('#rs').hidden=!(S.q||S.m.size||nf);
   const f=sortList(pick(S.m));
   $('#fpo').textContent='Показать ('+f.length+')';
-  $('#res').innerHTML=f.length?f.map(card).join(''):'<div class="empty"><span class="hand">ничего не нашлось</span><br>Попробуйте убрать часть фильтров.</div>';
+  if(!TERMINAL)$('#glass-count').textContent=f.length+' из '+R.filter(r=>!r.retired).length+' рецептов';
+  $('#res').innerHTML=f.length?(TERMINAL?f:f.slice(0,classicLimit)).map(card).join('')+(!TERMINAL&&f.length>classicLimit?'<button class="btn alt glass-more" id="glass-more">Ещё рецепты</button>':''):'<div class="empty"><span class="hand">ничего не нашлось</span><br>Попробуйте убрать часть фильтров.</div>';
 }
 function favView(){
   const f=R.filter(r=>isFav(r.id));
@@ -588,12 +606,13 @@ function shopView(){
   ${plan.length?plan.map(([r,v])=>`<div class="card cr"><div style="flex:1;min-width:0;padding:10px 4px 10px 14px"><b style="margin:0;font-size:16px;display:block">${esc(r.title)}</b></div><div class="srv" style="margin:0 8px 0 0;flex-wrap:nowrap"><button data-pp="${esc(r.id)}" data-d="-1" aria-label="Меньше порций">−</button><b>${v}</b><button data-pp="${esc(r.id)}" data-d="1" aria-label="Больше порций">+</button></div><button class="xb" data-pr="${esc(r.id)}" aria-label="Убрать из плана">✕</button></div>`).join(''):'<p class="mu">Добавляйте рецепты кнопкой «В план на неделю» на странице рецепта: сайт сам посчитает, чего не хватает.</p>'}
   <div class="sec" style="margin-top:22px"><span class="mu">Куплено</span><span class="mu">${k} / ${n}</span></div><div class="prog"><i style="width:${n?Math.round(k/n*100):0}%"></i></div>
   <button class="btn" id="fin"${k?'':' disabled'}>Завершить покупки</button>`;
+  if(!TERMINAL)suggest($('#x-n'),productOptions)
 }
 function shopRefresh(){const y=window.scrollY;shopView();try{window.scrollTo(0,y)}catch(e){}}
 function itemSheet(id){
   const it=id?STK.items.find(i=>i.id===id):null,UN=['г','кг','мл','л','шт','уп.'];SEL=it?it.st:'have';
   sheetOpen(`<h2 style="margin:0 0 4px">${it?'Продукт':'Новый продукт'}</h2>
-  <label class="lbl">Название<input class="f" id="s-n" list="s-dl" autocomplete="off" value="${esc(it?it.name:'')}"></label><datalist id="s-dl">${CATL.map(c=>`<option value="${esc(c[0])}">`).join('')}</datalist>
+  ${TERMINAL?`<label class="lbl">Название<input class="f" id="s-n" list="s-dl" autocomplete="off" value="${esc(it?it.name:'')}"></label>`:`<label class="lbl" for="s-n">Название</label><input class="f" id="s-n" list="s-dl" autocomplete="off" value="${esc(it?it.name:'')}">`}<datalist id="s-dl">${CATL.map(c=>`<option value="${esc(c[0])}">`).join('')}</datalist>
   <label class="lbl">Категория<select class="f" id="s-c">${CATS.map(c=>`<option${it&&it.cat===c?' selected':''}>${c}</option>`).join('')}</select></label>
   <span class="lbl">Статус</span><div class="stbtns">${PST.st.map(s=>`<button type="button" data-sst="${s.k}" style="--c:${s.color}" class="${s.k===SEL?'on':''}">${esc(s.label)}</button>`).join('')}</div>
   <div class="row2"><label class="lbl">Количество<input class="f" id="s-q" inputmode="decimal" placeholder="необязательно" value="${it&&it.q!=null?fmtN(it.q):''}"></label><label class="lbl">Единица<select class="f" id="s-u">${UN.map(u=>`<option${(it?it.u:'г')===u?' selected':''}>${u}</option>`).join('')}</select></label></div>
@@ -605,6 +624,7 @@ function itemSheet(id){
     else if(t.closest('#s-del')){if(confirm('Удалить «'+it.name+'»?')){STK.items=STK.items.filter(i=>i.id!==it.id);saveSTK();sheetClose();pantryRefresh()}}
     else if(t.closest('#s-save')&&saveItem(it)){sheetClose();pantryRefresh()}
   });
+  if(!TERMINAL){$('#s-dl').remove();suggest($('#s-n'),productOptions)}
   if(!it)$('#s-n').onchange=()=>{const p=prodOf($('#s-n').value);if(p.cat!==CATS[6])$('#s-c').value=p.cat;if([...$('#s-u').options].some(o=>o.value===p.u))$('#s-u').value=p.u};
 }
 function saveItem(it){
@@ -686,7 +706,7 @@ function wPool(){
   return{list:pick(use?new Set([auto]):S.m),auto:use?auto:''};
 }
 function wSample(l){const a=[...l];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,6)}
-function wOpen(){W.all=false;wBuild()}
+function wOpen(){W.all=false;if(!TERMINAL){if(location.hash!=='#rng')location.hash='#rng';else if(!$('#ws')?.disabled)wBuild();return}wBuild()}
 // Название обрезаем по границе слова и убираем повисший предлог, без многоточия
 const short=t=>{if(t.length<=20)return t;let o='';for(const x of t.split(' ')){if((o+' '+x).trim().length>20)break;o=(o+' '+x).trim()}return o.replace(/[\s,]+(с|со|и|в|на|из|для)$/,'')||t.slice(0,19)};
 // Подписи читаются «вверх ногами» только на левой половине колеса; смотрим, где долька окажется на экране, и разворачиваем её подпись
@@ -704,7 +724,27 @@ function wLabels(rot){
     el.setAttribute('x',flip?12:188);el.setAttribute('text-anchor',flip?'start':'end');
   });
 }
+// The drum rotates around the horizontal axis toward the viewer. Two synchronized
+// copies simulate a fixed magnifying lens without capturing the DOM or using WebGL.
+function glassDrumBuild(){
+ const{list,auto}=wPool();W.items=wSample(list);W.rot=0;const n=W.items.length,faces=n?Math.ceil(10/n)*n:0,step=360/faces,radius=n>1?Math.round(64/(2*Math.tan(Math.PI/faces))):0;
+ const parts=[...(auto?[auto+' (по времени суток)']:[...S.m]),...S.p,...S.a,...(S.raw.trim()?['«'+S.raw.trim()+'»']:[])];
+ const cylinder=()=>`<div class="drum-scene"><div class="drum-cylinder">${Array.from({length:faces},(_,i)=>`<div class="drum-face" style="--face:${i*step}deg">${esc(W.items[i%n].title)}</div>`).join('')}</div></div>`;
+ $('#app').innerHTML=`<section id="wm" class="glass-wheel"><h1>Колесо</h1><p class="mu">Из: ${esc(parts.length?parts.join(', '):'всех рецептов')} · ${list.length} подходящих</p>
+ ${n>1?`<div id="drum" class="drum" style="--radius:${radius}px;--turn:0deg" aria-hidden="true">${cylinder()}<div class="drum-lens"><div class="drum-magnify">${cylinder()}</div></div></div><p class="drum-hint mu">Крутите барабан, чтобы выбрать блюдо</p><div id="wr" aria-live="polite"></div><button class="btn pk" id="ws">Крутить</button><button class="btn alt" id="wn">Другие варианты</button>`:n?'<div id="wr" aria-live="polite"></div>':'<div class="empty"><span class="hand">ничего не нашлось</span><br>Попробуйте изменить фильтры.</div>'}
+ ${auto?'<button class="btn alt" id="wa">Не учитывать время суток</button>':''}</section>`;
+ $('#wm').onclick=wClick;if(n===1)wShow(W.items[0]);
+}
+function glassDrumSpin(){
+ const el=$('#drum'),bt=$('#ws');if(!el||!bt||bt.disabled)return;
+ const n=W.items.length,faces=Math.ceil(10/n)*n,step=360/faces,i=rnd(n),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ const target=(Math.ceil(Math.abs(W.rot)/360)+3)*360+i*step;W.rot=-target;
+ bt.disabled=true;bt.textContent='Крутится…';const controls=[$('#wn'),$('#wa')].filter(Boolean);controls.forEach(b=>b.disabled=true);$('#wr').innerHTML='';
+ el.classList.toggle('instant',still);el.style.setProperty('--turn',W.rot+'deg');
+ setTimeout(()=>{if($('#drum')!==el)return;wShow(W.items[i]);$('.drum-hint').textContent='Блюдо в центре — результат';bt.disabled=false;bt.textContent='Крутить ещё';controls.forEach(b=>b.disabled=false)},still?0:3050);
+}
 function wBuild(){
+  if(!TERMINAL){glassDrumBuild();return}
   const{list,auto}=wPool();W.items=wSample(list);W.rot=0;
   let m=$('#wm');
   if(!m){m=document.createElement('div');m.id='wm';m.className='modal';m.onclick=wClick;document.body.appendChild(m)}
@@ -736,6 +776,7 @@ function wShow(r){
   $('#wr').innerHTML=`<div class="card" style="margin-top:14px"><div style="flex:1;padding:14px 16px"><b style="margin:0 0 6px;font-size:19px">${esc(r.title)}</b><div class="tags">${r._m.slice(0,2).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div></div></div><a class="btn" style="display:grid;place-items:center;text-decoration:none" href="#r-${esc(r.id)}">Открыть рецепт</a>`;
 }
 function wSpin(){
+  if(!TERMINAL){glassDrumSpin();return}
   const n=W.items.length,seg=360/n,i=rnd(n),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
   W.rot=(Math.floor(W.rot/360)+6)*360-(i+.5)*seg+(Math.random()-.5)*seg*.6;
   const sv=$('#wsv'),bt=$('#ws');bt.disabled=true;$('#wr').innerHTML='';
@@ -744,7 +785,7 @@ function wSpin(){
 }
 function wClick(e){
   const t=e.target;
-  if(t.closest('#wx')||t.closest('a[href^="#r-"]'))$('#wm').remove();
+  if(t.closest('#wx')||t.closest('a[href^="#r-"]')){if(TERMINAL)$('#wm').remove();else if(t.closest('#wx'))location.hash=''}
   else if(t.closest('#ws'))wSpin();
   else if(t.closest('#wn'))wBuild();
   else if(t.closest('#wa')){W.all=true;wBuild()}
@@ -782,6 +823,34 @@ const saveDi=()=>{try{storage.setItem('diary',JSON.stringify(DI))}catch(e){alert
 const num=v=>{const x=parseFloat(String(v).replace(',','.'));return isNaN(x)?null:x};
 const r1=x=>Math.round(x*10)/10;
 function shiftDay(n){const d=new Date(DAY+'T12:00:00');d.setDate(d.getDate()+n);DAY=d.toLocaleDateString('en-CA');diaryView()}
+// Inline autosuggest: native input remains editable, custom names are always allowed.
+function suggest(input,source,onPick){
+ if(!input)return;
+ input.removeAttribute('list');input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
+ const wrap=document.createElement('div'),list=document.createElement('div');wrap.className='glass-suggest';list.className='glass-suggestions';list.id=input.id+'-suggestions';list.setAttribute('role','listbox');list.hidden=true;
+ input.setAttribute('aria-controls',list.id);input.before(wrap);wrap.append(input,list);
+ let options=[],active=-1;
+ const close=()=>{list.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');active=-1};
+ const highlight=()=>{[...list.children].forEach((el,i)=>{el.setAttribute('aria-selected',String(i===active));el.classList.toggle('chosen',i===active)});if(active>=0){input.setAttribute('aria-activedescendant',list.children[active].id);list.children[active].scrollIntoView({block:'nearest'})}else input.removeAttribute('aria-activedescendant')};
+ const pickOption=i=>{const o=options[i];if(!o)return;input.value=o.name;close();if(onPick)onPick(o);input.dispatchEvent(new Event('change',{bubbles:true}));input.focus()};
+ function render(){
+  const q=low(input.value.trim());if(!q){close();return}
+  const seen=new Set(),rank=o=>{const n=low(o.name);return n.startsWith(q)?0:n.split(/[^\p{L}\p{N}]+/u).some(w=>w.startsWith(q))?1:n.includes(q)?2:q.split(/\s+/).every(w=>n.includes(w))?3:99};
+  const matches=source().filter(o=>{const k=low(o.name||'');if(!k||seen.has(k))return false;seen.add(k);return rank(o)<99}).sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name,'ru'));
+  // Short queries show some word-prefix matches too, so "па" doesn't become eight pastas.
+  if(q.length<=2){const front=matches.filter(o=>rank(o)===0),word=matches.filter(o=>rank(o)===1);options=[...new Set([...front.slice(0,2),...word.slice(0,1),...front.slice(2,5),...word.slice(1,3),...matches])].slice(0,8)}else options=matches.slice(0,8);
+  if(!options.length){close();return}
+  active=-1;list.innerHTML=options.map((o,i)=>`<div id="${list.id}-${i}" role="option" aria-selected="false" data-option="${i}"><span>${esc(o.name)}</span>${o.sub?'<small>'+esc(o.sub)+'</small>':''}</div>`).join('');
+  list.hidden=false;input.setAttribute('aria-expanded','true');input.removeAttribute('aria-activedescendant');
+ }
+ input.addEventListener('input',()=>{delete input.dataset.recipeId;render()});
+ input.addEventListener('focus',render);input.addEventListener('blur',close);
+ list.addEventListener('pointerdown',e=>{if(e.target.closest('[data-option]'))e.preventDefault()});
+ list.addEventListener('click',e=>{const el=e.target.closest('[data-option]');if(el)pickOption(+el.dataset.option)});
+ input.addEventListener('keydown',e=>{if(e.key==='Escape'){close();return}if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(list.hidden)render();if(options.length&&!list.hidden){e.preventDefault();active=active<0?(e.key==='ArrowDown'?0:options.length-1):(active+(e.key==='ArrowDown'?1:-1)+options.length)%options.length;highlight()}}else if(e.key==='Enter'&&!list.hidden&&active>=0){e.preventDefault();pickOption(active)}});
+}
+const productOptions=()=>[...STK.items.map(i=>({name:i.name})),...CATL.map(c=>({name:c[0]})),...R.flatMap(r=>(r.ingredients||[]).map(i=>({name:parseIng(i).p.name})))];
+const diaryOptions=()=>[...R.filter(r=>!r.retired).map(r=>({name:r.title,id:String(r.id),sub:r.kbzhu&&/порц/.test(r.kbzhu.per||'')?r.kbzhu.kcal+' ккал на порцию':''})),...Object.values(DI).flatMap(l=>Array.isArray(l)?l.map(e=>({name:String(e.n||'').replace(/ × [\d.,]+$/,'')})):[])];
 function diaryView(){
   const L=DI[DAY]||[],ok=L.filter(e=>e.k!=null),sum=f=>r1(ok.reduce((a,e)=>a+(e[f]||0),0));
   const lab=new Date(DAY+'T12:00:00').toLocaleDateString('ru',{weekday:'short',day:'numeric',month:'long'});
@@ -792,15 +861,22 @@ function diaryView(){
   ${ok.length?needLine(sum):''}
   ${L.length>ok.length?`<p class="src">В сумму не вошло блюд без КБЖУ: ${L.length-ok.length}.</p>`:''}
   <h2 class="d-sec">Добавить</h2>
-  <input class="f" id="dn" list="dl" placeholder="Рецепт из книги или своё блюдо" autocomplete="off"><datalist id="dl">${R.filter(r=>!r.retired).map(r=>`<option value="${esc(r.title)}">`).join('')}</datalist>
+  <input class="f" id="dn" aria-label="Название блюда" list="dl" placeholder="Рецепт из книги или своё блюдо" autocomplete="off"><datalist id="dl">${R.filter(r=>!r.retired).map(r=>`<option value="${esc(r.title)}">`).join('')}</datalist>
   <label class="lbl">Порций<input class="f" id="dp" inputmode="decimal" value="1"></label>
   <span class="lbl">Свои цифры (если блюда нет в книге)</span><div class="row4">${['ккал','Б','Ж','У'].map((l,i)=>`<input class="f" inputmode="decimal" placeholder="${l}" id="d${i}">`).join('')}</div>
   <button class="btn" id="dadd">Добавить в день</button>${rgEditor()}`;
+  if(!TERMINAL){
+    const app=$('#app'),entries=app.querySelector('.cards'),title=app.querySelector('.d-sec'),end=$('#dadd');
+    const form=document.createElement('section');form.className='glass-diary-form';title.before(form);
+    let el=title;while(el){const next=el.nextElementSibling;form.append(el);if(el===end)break;el=next}
+    const listTitle=document.createElement('h2');listTitle.className='d-sec';listTitle.textContent='Съедено за день';form.after(listTitle,entries);
+    $('#dl').remove();suggest($('#dn'),diaryOptions,o=>{if(o.id)$('#dn').dataset.recipeId=o.id});
+  }
 }
 function addEntry(){
   const name=$('#dn').value.trim(),m=num($('#dp').value)||1,v=[0,1,2,3].map(i=>num($('#d'+i).value));
   if(!name)return;
-  const r=R.find(x=>x.title===name);let k=null;
+  const selected=!TERMINAL?$('#dn').dataset.recipeId:null;const r=R.find(x=>String(x.id)===selected&&x.title===name)||R.find(x=>TERMINAL?x.title===name:low(x.title)===low(name));let k=null;
   if(v.some(x=>x!=null))k=v.map(x=>x||0);
   else if(r&&r.kbzhu){
     const b=r.kbzhu,a=[b.kcal,b.p,b.f,b.c];
@@ -821,12 +897,13 @@ function onClick(e){
     if(TM.some(t=>!t.done)&&!confirm('Активные таймеры сохранятся, но не будут звучать в другом режиме. Переключить?'))return;
     try{localStorage.setItem(MODE_KEY,TERMINAL?'classic':'terminal');location.replace(location.pathname+location.search+'#');location.reload()}catch(e){alert('Не удалось сохранить режим.')}
   }else if(t.closest('#profile-sound')){SOUND=!SOUND;try{storage.setItem('sound',SOUND?'on':'off')}catch(e){};listView();if(SOUND)uiSound('result')}
+  else if(t.closest('#glass-more')){classicLimit+=12;upd(true)}
   else if(b=t.closest('.chip')){
     const n=b.dataset.n,k=b.dataset.k,s=k==='method'||k==='taste'?S[k]:k==='meal'?S.m:k==='acc'?S.a:k==='group'?S.g:S.p;
     if(n==='Все')S.m.clear();else s.has(n)?s.delete(n):s.add(n);upd();
   }else if(t.closest('#rs')){S.raw='';S.q='';S.so='';S.m.clear();S.p.clear();S.a.clear();S.g.clear();S.method.clear();S.taste.clear();$('#q').value='';$('#so').value='';upd()}
   else if(b=t.closest('.fav')){
-    toggleFav(b.dataset.f);b.classList.toggle('on',isFav(b.dataset.f));
+    toggleFav(b.dataset.f);b.classList.toggle('on',isFav(b.dataset.f));if(!TERMINAL)b.setAttribute('aria-pressed',isFav(b.dataset.f))
     if(location.hash==='#fav')favView();
   }else if(b=t.closest('[data-dd]')){shiftDay(+b.dataset.dd)}else if(t.closest('#rgs'))saveRanges();else if(t.closest('#rgc'))clearRanges();else if(b=t.closest('[data-need]')){S.so=b.dataset.need+'-';location.hash=''}else if(t.closest('#dadd'))addEntry();else if(b=t.closest('[data-dx]')){delEntry(+b.dataset.dx)}
   else if(t.closest('#sa'))itemSheet();

@@ -7,3 +7,7 @@ Build from this directory: npm ci && npm run build. The resulting ../glass-previ
 
 ## Second mobile test
 The recording from Android showed white meal labels and a temporary dark gray material during rapid navigation. The default now uses stable light CSS glass on cards, filters, buttons and navigation, with a GPU-friendly transform for the selected navigation pill. This avoids canvas and backdrop tone sampling in the default version. Open the prototype with `?glass=full` to compare the original WebGL components (experimental). The real phone must be retested; desktop emulation does not prove frame rates. 
+
+## Integrated prototype
+The initial React mock is retained in glass-preview/index.html. The current integrated prototype uses the same approved lightweight CSS styling on the existing application: index.html + recipebook-glass.css. It keeps the real user data format, timers, cooking confirmations, favorites, diary, pantry, shopping, custom recipes and backups. Classic only: accessible autocomplete for diary and product names; CSS 3-D vertical drum with a magnifying window. The terminal retains its previous styling and wheel.
+To create the self-contained mobile test file, run `python build_glass_preview.py` from the repository root. Open glass-preview/full.html. It embeds the recipe databases and stores any test data under separate recipebook:preview: keys. The regular site uses the original keys. Do not use the preview as the sole copy of important data.
