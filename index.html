@@ -698,14 +698,34 @@ function togglePlan(){
 }
 // ---- Колесо выбора: крутится по текущим фильтрам; без выбранного приёма пищи берёт его по времени суток ----
 const pick=m=>{const ws=S.q.split(/\s+/).filter(Boolean);return R.filter(r=>!r.retired&&(!m.size||r._m.some(x=>m.has(x)))&&(!S.p.size||r._p.some(x=>S.p.has(x)))&&(!S.a.size||r._a.some(x=>S.a.has(x)))&&(!S.g.size||S.g.has(r._g))&&(!S.method.size||r.tags?.some(t=>S.method.has(t)))&&(!S.taste.size||r.tags?.some(t=>S.taste.has(t)))&&ws.every(w=>r._h.includes(w)))};
-const W={all:false,items:[],rot:0};
+const W={all:false,items:[],rot:0,key:null,used:new Set(),last:null};
 const rnd=n=>Math.floor(Math.random()*n);
 function wPool(){
   const h=new Date().getHours(),auto=h>=5&&h<11?'Завтрак':h>=11&&h<16?'Обед':h>=16&&h<23?'Ужин':'';
   const use=!S.m.size&&auto&&!W.all;
   return{list:pick(use?new Set([auto]):S.m),auto:use?auto:''};
 }
-function wSample(l){const a=[...l];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,6)}
+// Shuffle without replacement across the full eligible pool, not just the six visible dishes.
+const wKey=l=>JSON.stringify(l.map(r=>String(r.id)).sort());
+const wId=r=>String(r.id);
+function wShuffle(l){const a=[...l];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+function wSample(l){
+  const key=wKey(l);
+  if(W.key!==key){W.key=key;W.used.clear();W.last=null}
+  if(l.length&&l.every(r=>W.used.has(wId(r))))W.used.clear();
+  const fresh=wShuffle(l.filter(r=>!W.used.has(wId(r))));
+  const seen=wShuffle(l.filter(r=>W.used.has(wId(r))));
+  // Keep the drum/wheel shape; already drawn faces cannot win again this cycle.
+  return wShuffle([...fresh,...seen].slice(0,6));
+}
+function wCandidates(){return W.items.map((r,i)=>i).filter(i=>!W.used.has(wId(W.items[i])))}
+function wPickIndex(){
+  let a=wCandidates();
+  if(a.length>1&&W.last!==null)a=a.filter(i=>wId(W.items[i])!==W.last);
+  return a.length?a[rnd(a.length)]:-1;
+}
+function wRecord(r){W.used.add(wId(r));W.last=wId(r)}
+
 function wOpen(){W.all=false;if(!TERMINAL){if(location.hash!=='#rng')location.hash='#rng';else if(!$('#ws')?.disabled)wBuild();return}wBuild()}
 // Название обрезаем по границе слова и убираем повисший предлог, без многоточия
 const short=t=>{if(t.length<=20)return t;let o='';for(const x of t.split(' ')){if((o+' '+x).trim().length>20)break;o=(o+' '+x).trim()}return o.replace(/[\s,]+(с|со|и|в|на|из|для)$/,'')||t.slice(0,19)};
@@ -768,11 +788,12 @@ function glassDrumBuild(){
 }
 function glassDrumSpin(){
  const el=$('#drum'),bt=$('#ws');if(!el||!bt||bt.disabled)return;
- const n=W.items.length,faces=Math.ceil(10/n)*n,step=360/faces,i=rnd(n),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ const n=W.items.length,faces=Math.ceil(10/n)*n,step=360/faces,i=wPickIndex(),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ if(i<0)return;const result=W.items[i];
  const target=(Math.ceil(Math.abs(W.rot)/360)+3)*360+i*step;W.rot=-target;
  bt.disabled=true;bt.textContent='Крутится…';const controls=[$('#wn'),$('#wa')].filter(Boolean);controls.forEach(b=>b.disabled=true);$('#wr').innerHTML='';
  el.classList.toggle('instant',still);el.style.setProperty('--turn',W.rot+'deg');
- setTimeout(()=>{if($('#drum')!==el)return;wShow(W.items[i]);bt.disabled=false;bt.textContent='Крутить ещё';controls.forEach(b=>b.disabled=false)},still?0:3050);
+ setTimeout(()=>{if($('#drum')!==el)return;wRecord(result);wShow(result);bt.disabled=false;bt.textContent='Крутить ещё';controls.forEach(b=>b.disabled=false)},still?0:3050);
 }
 function wBuild(){
   if(!TERMINAL){glassDrumBuild();return}
@@ -807,12 +828,21 @@ function wShow(r){
   $('#wr').innerHTML=`<div class="card" style="margin-top:14px"><div style="flex:1;padding:14px 16px"><b style="margin:0 0 6px;font-size:19px">${esc(r.title)}</b><div class="tags">${r._m.slice(0,2).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div></div></div><a class="btn" style="display:grid;place-items:center;text-decoration:none" href="#r-${esc(r.id)}">Открыть рецепт</a>`;
 }
 function wSpin(){
+  if(!$('#ws')||$('#ws').disabled)return;
+  // Refresh only after displayed choices are exhausted or the active filter pool changes.
+  if(W.key!==wKey(wPool().list)||!wCandidates().length){
+    wBuild();
+    if(!$('#ws')||!wCandidates().length)return;
+    // Commit the new wheel's starting geometry before beginning its CSS transition.
+    const el=TERMINAL?$('#wsv'):$('#drum');if(el)void el.offsetWidth;
+  }
   if(!TERMINAL){glassDrumSpin();return}
-  const n=W.items.length,seg=360/n,i=rnd(n),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const n=W.items.length,seg=360/n,i=wPickIndex(),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(i<0)return;const result=W.items[i];
   W.rot=(Math.floor(W.rot/360)+6)*360-(i+.5)*seg+(Math.random()-.5)*seg*.6;
-  const sv=$('#wsv'),bt=$('#ws');bt.disabled=true;$('#wr').innerHTML='';
+  const sv=$('#wsv'),bt=$('#ws');bt.disabled=true;const controls=[$('#wn'),$('#wa')].filter(Boolean);controls.forEach(b=>b.disabled=true);$('#wr').innerHTML='';
   sv.style.transition=still?'none':'';sv.style.transform=`rotate(${W.rot}deg)`;
-  setTimeout(()=>{if($('#wsv')!==sv)return;wLabels(W.rot);wShow(W.items[i]);uiSound('result');bt.disabled=false;bt.textContent='Крутить ещё'},still?0:4100);
+  setTimeout(()=>{if($('#wsv')!==sv)return;wLabels(W.rot);wRecord(result);wShow(result);uiSound('result');bt.disabled=false;bt.textContent='Крутить ещё';controls.forEach(b=>b.disabled=false)},still?0:4100);
 }
 function wClick(e){
   const t=e.target;
