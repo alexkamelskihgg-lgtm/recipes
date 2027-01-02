@@ -144,7 +144,7 @@ textarea.f{min-height:120px;resize:vertical}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:rgba(255,255,255,.96);border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom);backdrop-filter:blur(10px)}
 nav a{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 10px;color:var(--muted);text-decoration:none;font-size:12px;font-weight:500}
 nav a.on{color:var(--pink)}nav a.on::after{content:"";position:absolute;bottom:3px;width:22px;height:2px;border-radius:2px;background:var(--pink)}
-</style><link rel="stylesheet" href="terminal.css?v=1.2"><link rel="stylesheet" href="recipebook-glass.css?v=2.0.3"></head><body>
+</style><link rel="stylesheet" href="terminal.css?v=1.2"><link rel="stylesheet" href="recipebook-glass.css?v=2.0.4"></head><body>
 <main id="app" class="wrap"></main><div id="tmr" class="tmr"></div><nav id="nav"></nav>
 <script>
 // Profile isolation: original keys retain their exact names.
@@ -219,9 +219,9 @@ function prep(r){
 }
 async function init(){
   navigator.storage?.persist?.()?.catch(()=>{});
-  $('#nav').innerHTML=[['','home',modeLabel('Рецепты','Архив'),'archive'],['#fav','heart',modeLabel('Избранное','Метки'),'marks'],['rng','shuffle',modeLabel('Колесо','RNG'),'rng'],['#diary','book',modeLabel('Дневник','Журнал'),'journal'],['#stock','package',modeLabel('Запасы','Склад'),'warehouse']]
+  $('#nav').innerHTML=[['','home',modeLabel('Рецепты','Архив'),'archive'],['#fav','heart',modeLabel('Избранное','Метки'),'marks'],['rng','shuffle',modeLabel('Рулетка','RNG'),'rng'],['#diary','book',modeLabel('Дневник','Журнал'),'journal'],['#stock','package',modeLabel('Запасы','Склад'),'warehouse']]
     .map(([h,i,t,c])=>`<a href="${h||'#'}" data-t="${h}" data-section="${c}">${ic(i)}<span>${t}</span></a>`).join('');
-  const rng=$('nav [data-t="rng"]');rng.outerHTML=`<button id="nav-rng" class="nav-rng" aria-label="Колесо: выбрать за меня">${ic('shuffle')}<span>${modeLabel('Колесо','RNG')}</span></button>`;
+  const rng=$('nav [data-t="rng"]');rng.outerHTML=`<button id="nav-rng" class="nav-rng" aria-label="${modeLabel('Рулетка: выбрать за меня','Колесо: выбрать за меня')}">${ic('shuffle')}<span>${modeLabel('Рулетка','RNG')}</span></button>`;
   $('#nav-rng').onclick=wOpen;
   document.addEventListener('click',e=>{if(e.target.closest('button,a[href]'))uiSound('click')},true);
   try{R=await(await fetch(TERMINAL?'recipes-terminal.json':'recipes.json',{cache:'no-cache'})).json()}
@@ -396,7 +396,7 @@ const noteOf=id=>NT[id]=NT[id]||{};
 function addCooked(id){const o=noteOf(id);o.c=(o.c||0)+1;o.d=today();saveNT();if(CUR&&CUR.id===id){const e=$('#cc');if(e)e.textContent=cookedText(o)}}
 function setStar(n){
   const o=noteOf(CUR.id);o.r=o.r===n?0:n;saveNT();
-  document.querySelectorAll('#stars button').forEach(b=>b.classList.toggle('on',+b.dataset.star<=o.r));
+  document.querySelectorAll('#stars button').forEach(b=>{b.classList.toggle('on',+b.dataset.star<=o.r);if(!TERMINAL)b.setAttribute('aria-pressed',String(+b.dataset.star===o.r))});
 }
 function changeServ(d){
   const r=CUR,v=Math.max(1,Math.min(12,(SV[r.id]||baseN(r))+d));SV[r.id]=v;$('#svn').textContent=v;
@@ -426,7 +426,7 @@ function detail(id){
   ${k?`<div class="kbw"><h3>КБЖУ${k.per?`<small>${esc(k.per)}</small>`:''}</h3><div class="kb"><div><b>${esc(k.kcal)}</b><small>ккал</small></div><div><b>${esc(k.p)} г</b><small>белки</small></div><div><b>${esc(k.f)} г</b><small>жиры</small></div><div><b>${esc(k.c)} г</b><small>углеводы</small></div></div></div>`:''}
   ${r.note?`<div class="note"><span class="hand">Примечание:</span><br>${esc(r.note)}</div>`:''}
   <h2 class="d-sec">Мои заметки</h2>
-  <div class="stars" id="stars">${[1,2,3,4,5].map(i=>`<button data-star="${i}" class="${(nt.r||0)>=i?'on':''}" aria-label="Оценка ${i} из 5">★</button>`).join('')}</div>
+  <div class="stars" id="stars">${[1,2,3,4,5].map(i=>`<button data-star="${i}" class="${(nt.r||0)>=i?'on':''}" aria-label="Оценка ${i} из 5"${TERMINAL?'':' aria-pressed="'+String(i===(nt.r||0))+'"'}>${TERMINAL?'★':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 14.85 8.6 21.25 9.53 16.62 14.04 17.71 20.42 12 17.41 6.29 20.42 7.38 14.04 2.75 9.53 9.15 8.6Z"/></svg>'}</button>`).join('')}</div>
   <p class="mu" id="cc">${cookedText(nt)}</p>
   <button class="btn alt" id="cd">${modeLabel('Приготовила','Приготовил')}</button>
   <textarea class="f" id="nt" placeholder="${modeLabel('Что поменяла, сколько готовить, как получилось…','Что поменял, сколько готовить, как получилось…')}">${esc(nt.n||'')}</textarea>
@@ -726,14 +726,45 @@ function wLabels(rot){
 }
 // The drum rotates around the horizontal axis toward the viewer. Two synchronized
 // copies simulate a fixed magnifying lens without capturing the DOM or using WebGL.
+const drumColors=['#e4d4f6','#d9e9fa','#f5dcef','#d3efeb','#f4e5d6','#e8e3f8'];
+function drumTextLayout(ctx,title,width,height){
+ const words=String(title).trim().split(/\s+/).filter(Boolean),max=width-8;
+ const font=size=>`650 ${size}px Inter, system-ui, sans-serif`;
+ function wrap(size){
+  ctx.font=font(size);const lines=[];let line='';
+  for(const word of words){
+   if(ctx.measureText(word).width>max){if(line){lines.push(line);line=''}for(const ch of Array.from(word)){if(line&&ctx.measureText(line+ch).width>max){lines.push(line);line=''}line+=ch}continue}
+   const next=line?line+' '+word:word;if(line&&ctx.measureText(next).width>max){lines.push(line);line=word}else line=next;
+  }
+  if(line)lines.push(line);return lines;
+ }
+ let size=12.5,lines=wrap(size);while(size>9&&(lines.length>3||lines.length*size*1.17>height-4)){size-=.5;lines=wrap(size)}
+ const maxLines=Math.max(1,Math.min(3,Math.floor((height-4)/(size*1.17))));
+ if(lines.length>maxLines){lines=lines.slice(0,maxLines);let last=lines[maxLines-1];while(last&&ctx.measureText(last+'…').width>max)last=last.slice(0,-1);lines[maxLines-1]=last+'…'}
+ return {size,lines,font:font(size)};
+}
+function paintDrumLabels(){
+ const drum=$('#drum');if(!drum)return;
+ const cache=new Map(),scale=Math.min(3,Math.max(1,window.devicePixelRatio||1));
+ drum.querySelectorAll('canvas.drum-text').forEach(canvas=>{
+  const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
+  const title=canvas.dataset.title,key=title+'|'+w+'|'+h;canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
+  const ctx=canvas.getContext('2d');if(!ctx)return;
+  const cached=cache.get(key);if(cached){ctx.drawImage(cached,0,0);return}
+  ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);const layout=drumTextLayout(ctx,title,w,h);ctx.font=layout.font;ctx.fillStyle='#4c3967';ctx.textAlign='center';ctx.textBaseline='middle';const lineH=layout.size*1.17;
+  layout.lines.forEach((line,i)=>ctx.fillText(line,w/2,h/2+(i-(layout.lines.length-1)/2)*lineH));cache.set(key,canvas);
+ });
+}
+let drumResizeFrame=0;
+window.addEventListener('resize',()=>{cancelAnimationFrame(drumResizeFrame);drumResizeFrame=requestAnimationFrame(paintDrumLabels)},{passive:true});
 function glassDrumBuild(){
  const{list,auto}=wPool();W.items=wSample(list);W.rot=0;const n=W.items.length,faces=n?Math.ceil(10/n)*n:0,step=360/faces,radius=n>1?Math.round(64/(2*Math.tan(Math.PI/faces))):0;
  const parts=[...(auto?[auto+' (по времени суток)']:[...S.m]),...S.p,...S.a,...(S.raw.trim()?['«'+S.raw.trim()+'»']:[])];
- const cylinder=()=>`<div class="drum-scene"><div class="drum-cylinder">${Array.from({length:faces},(_,i)=>`<div class="drum-face" style="--face:${i*step}deg">${esc(W.items[i%n].title)}</div>`).join('')}</div></div>`;
- $('#app').innerHTML=`<section id="wm" class="glass-wheel"><h1>Колесо</h1><p class="mu">Из: ${esc(parts.length?parts.join(', '):'всех рецептов')} · ${list.length} подходящих</p>
- ${n>1?`<div id="drum" class="drum" style="--radius:${radius}px;--turn:0deg" aria-hidden="true">${cylinder()}<div class="drum-lens"><div class="drum-magnify">${cylinder()}</div></div></div><p class="drum-hint mu">Крутите барабан, чтобы выбрать блюдо</p><div id="wr" aria-live="polite"></div><button class="btn pk" id="ws">Крутить</button><button class="btn alt" id="wn">Другие варианты</button>`:n?'<div id="wr" aria-live="polite"></div>':'<div class="empty"><span class="hand">ничего не нашлось</span><br>Попробуйте изменить фильтры.</div>'}
+ const cylinder=()=>`<div class="drum-scene"><div class="drum-cylinder">${Array.from({length:faces},(_,i)=>`<div class="drum-face" style="--face:${i*step}deg;--face-color:${drumColors[i%n%drumColors.length]}"><canvas class="drum-text" data-title="${esc(W.items[i%n].title)}"></canvas></div>`).join('')}</div></div>`;
+ $('#app').innerHTML=`<section id="wm" class="glass-wheel"><h1>Рулетка</h1><p class="mu">Из: ${esc(parts.length?parts.join(', '):'всех рецептов')} · ${list.length} подходящих</p>
+ ${n>1?`<div id="drum" class="drum" style="--radius:${radius}px;--turn:0deg" aria-hidden="true">${cylinder()}<div class="drum-lens"><div class="drum-magnify">${cylinder()}</div></div></div><div id="wr" aria-live="polite"></div><button class="btn pk" id="ws">Крутить</button><button class="btn alt" id="wn">Другие варианты</button>`:n?'<div id="wr" aria-live="polite"></div>':'<div class="empty"><span class="hand">ничего не нашлось</span><br>Попробуйте изменить фильтры.</div>'}
  ${auto?'<button class="btn alt" id="wa">Не учитывать время суток</button>':''}</section>`;
- $('#wm').onclick=wClick;if(n===1)wShow(W.items[0]);
+ $('#wm').onclick=wClick;if(n===1)wShow(W.items[0]);else if(n>1){paintDrumLabels();document.fonts?.ready.then(()=>{if($('#drum'))paintDrumLabels()})}
 }
 function glassDrumSpin(){
  const el=$('#drum'),bt=$('#ws');if(!el||!bt||bt.disabled)return;
@@ -741,7 +772,7 @@ function glassDrumSpin(){
  const target=(Math.ceil(Math.abs(W.rot)/360)+3)*360+i*step;W.rot=-target;
  bt.disabled=true;bt.textContent='Крутится…';const controls=[$('#wn'),$('#wa')].filter(Boolean);controls.forEach(b=>b.disabled=true);$('#wr').innerHTML='';
  el.classList.toggle('instant',still);el.style.setProperty('--turn',W.rot+'deg');
- setTimeout(()=>{if($('#drum')!==el)return;wShow(W.items[i]);$('.drum-hint').textContent='Блюдо в центре — результат';bt.disabled=false;bt.textContent='Крутить ещё';controls.forEach(b=>b.disabled=false)},still?0:3050);
+ setTimeout(()=>{if($('#drum')!==el)return;wShow(W.items[i]);bt.disabled=false;bt.textContent='Крутить ещё';controls.forEach(b=>b.disabled=false)},still?0:3050);
 }
 function wBuild(){
   if(!TERMINAL){glassDrumBuild();return}

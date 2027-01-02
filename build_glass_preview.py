@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 root=Path(__file__).resolve().parent
 page=(root/'index.html').read_text()
-for filename,href in [('terminal.css','terminal.css?v=1.2'),('recipebook-glass.css','recipebook-glass.css?v=2.0.3')]:
+for filename,href in [('terminal.css','terminal.css?v=1.2'),('recipebook-glass.css','recipebook-glass.css?v=2.0.4')]:
     page=page.replace(f'<link rel="stylesheet" href="{href}">','<style>'+ (root/filename).read_text()+'</style>')
 data={n:json.loads((root/n).read_text(encoding='utf-8-sig')) for n in ['recipes.json','recipes-terminal.json','terminal-legacy.json']}
 encoded=json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
