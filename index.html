@@ -729,7 +729,7 @@ function wLabels(rot){
 const drumColors=['#e4d4f6','#d9e9fa','#f5dcef','#d3efeb','#f4e5d6','#e8e3f8'];
 function drumTextLayout(ctx,title,width,height){
  const words=String(title).trim().split(/\s+/).filter(Boolean),max=width-8;
- const font=size=>`650 ${size}px Inter, system-ui, sans-serif`;
+ const font=size=>`500 ${size}px Caveat, cursive`;
  function wrap(size){
   ctx.font=font(size);const lines=[];let line='';
   for(const word of words){
@@ -738,7 +738,7 @@ function drumTextLayout(ctx,title,width,height){
   }
   if(line)lines.push(line);return lines;
  }
- let size=12.5,lines=wrap(size);while(size>9&&(lines.length>3||lines.length*size*1.17>height-4)){size-=.5;lines=wrap(size)}
+ let size=16,lines=wrap(size);while(size>10&&(lines.length>3||lines.length*size*1.17>height-4)){size-=.5;lines=wrap(size)}
  const maxLines=Math.max(1,Math.min(3,Math.floor((height-4)/(size*1.17))));
  if(lines.length>maxLines){lines=lines.slice(0,maxLines);let last=lines[maxLines-1];while(last&&ctx.measureText(last+'…').width>max)last=last.slice(0,-1);lines[maxLines-1]=last+'…'}
  return {size,lines,font:font(size)};
@@ -764,7 +764,7 @@ function glassDrumBuild(){
  $('#app').innerHTML=`<section id="wm" class="glass-wheel"><h1>Рулетка</h1><p class="mu">Из: ${esc(parts.length?parts.join(', '):'всех рецептов')} · ${list.length} подходящих</p>
  ${n>1?`<div id="drum" class="drum" style="--radius:${radius}px;--turn:0deg" aria-hidden="true">${cylinder()}<div class="drum-lens"><div class="drum-magnify">${cylinder()}</div></div></div><div id="wr" aria-live="polite"></div><button class="btn pk" id="ws">Крутить</button><button class="btn alt" id="wn">Другие варианты</button>`:n?'<div id="wr" aria-live="polite"></div>':'<div class="empty"><span class="hand">ничего не нашлось</span><br>Попробуйте изменить фильтры.</div>'}
  ${auto?'<button class="btn alt" id="wa">Не учитывать время суток</button>':''}</section>`;
- $('#wm').onclick=wClick;if(n===1)wShow(W.items[0]);else if(n>1){paintDrumLabels();document.fonts?.ready.then(()=>{if($('#drum'))paintDrumLabels()})}
+ $('#wm').onclick=wClick;if(n===1)wShow(W.items[0]);else if(n>1){paintDrumLabels();document.fonts?.load('500 16px Caveat', W.items.map(r=>r.title).join(' ')).then(()=>{if($('#drum'))paintDrumLabels()}).catch(()=>{});document.fonts?.ready.then(()=>{if($('#drum'))paintDrumLabels()})}
 }
 function glassDrumSpin(){
  const el=$('#drum'),bt=$('#ws');if(!el||!bt||bt.disabled)return;
